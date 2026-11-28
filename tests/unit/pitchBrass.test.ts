@@ -172,9 +172,9 @@ function playTune(lateS: number, tracker: LagTracker | null, opts: { bpm?: numbe
 }
 
 describe('learning how late the notes arrive', () => {
-  it('Bluetooth headphones (200 ms late): without it right notes turn red, with it the delay is learned in a few notes', () => {
-    const blind = playTune(0.2, null);
-    expect(blind.filter((s) => s === 'red').length).toBeGreaterThan(4);
+  it('Bluetooth headphones (200 ms late): the timing allowance keeps right notes from turning red, and the delay is learned in a few notes', () => {
+    expect(playTune(0.2, null).filter((s) => s === 'red')).toHaveLength(0); // a little late still counts
+    expect(playTune(0.45, null).filter((s) => s === 'red').length).toBeGreaterThan(4); // far too late does not
     const tr = new LagTracker(0, 0.05);
     playTune(0.2, tr); // the first time through, it learns
     expect(tr.samples).toBeGreaterThanOrEqual(8);

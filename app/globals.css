@@ -571,3 +571,15 @@ details.warn summary strong { margin-right: 0.25em; }
 .tune-scale { display: flex; justify-content: space-between; margin: 4px 2px 0; }
 .tune-tip { margin: 10px 0 0; }
 .pitch-h { font-size: 1rem; margin: 10px 0 4px; }
+.grade { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; font-size: 1.05rem; }
+.grade-letter { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; font-size: 1.9rem; font-weight: 800; background: var(--panel2); border: 2px solid var(--line); }
+.grade-A .grade-letter, .grade-B .grade-letter { border-color: var(--ok); color: var(--ok); }
+.grade-C .grade-letter, .grade-D .grade-letter { border-color: #e0a43a; color: #e0a43a; }
+.grade-F .grade-letter { border-color: var(--danger); color: var(--danger); }
+.note-fix { margin: 10px 0; }
+.note-chips, .note-ops { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.note-ops .btn { min-width: 48px; }
+.checkbtns { display: inline-flex; gap: 6px; margin: 4px 0; }
+.note-chips .btn.on .muted { color: inherit; opacity: 0.85; }
+.note-ops .btn[aria-label^="Make it"] { font-size: 1.25rem; }
+.note-ops .btn[aria-label="Make it shorter"], .note-ops .btn[aria-label="Make it longer"] { font-size: inherit; }

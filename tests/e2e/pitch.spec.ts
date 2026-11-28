@@ -26,6 +26,7 @@ test.describe('C1. pitch check with a real (fake-device) microphone: the right n
     await expect(page.locator('[data-mark="red"]')).toHaveCount(0);
     await openPractice(page, 'pitch');
     await expect(page.getByTestId('pitch-pct')).toHaveText('100%');
+    await expect(page.getByTestId('pitch-grade')).toContainText('A');
     await expect(page.getByTestId('worst-bar')).toHaveCount(0);
     expect(errs).toEqual([]);
   });

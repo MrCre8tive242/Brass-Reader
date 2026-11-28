@@ -11,6 +11,7 @@ import { DEFAULT_FINGER_STYLE, normalizeFingerStyle, type FingerStyle } from '@/
 import Transport from '@/components/Transport';
 import InstrumentPicker from '@/components/InstrumentPicker';
 import Downloads from '@/components/Downloads';
+import ScanBarReview from '@/components/ScanBarReview';
 import { getScore, updateScore, type ScoreViewMode, type SavedScore } from '@/lib/library';
 import { onStorageProblem } from '@/lib/storage';
 import { INSTRUMENTS, isInstrumentId, type InstrumentId } from '@/lib/instruments';
@@ -542,9 +543,28 @@ export default function ScorePage() {
       const where = f.bar === 'Pickup' ? 'Pickup bar' : f.bar ? `Bar ${f.bar}` : 'Note from the reader';
       out.push({ measure: idx >= 0 ? idx + 1 : null, text: `${where}: the reader was not sure${f.text ? ` (${f.text.replace(/[.\s]+$/, '')})` : ''}.` });
     }
-    return out;
-  }, [repair, score, tlNow]);
+    // bars the player looked at and kept as they are
+    const kept = new Set(myPart ? score?.keptBars?.[myPart.id] ?? [] : []);
+    return out.filter((c) => c.measure === null || !kept.has(c.measure));
+  }, [repair, score, tlNow, myPart]);
   const flagged = useMemo(() => [...new Set(checks.map((c) => c.measure).filter((m): m is number => m !== null))], [checks]);
+  const [fixing, setFixing] = useState<number | null>(null);
+  /** "Leave as is" (or a fix was made): the bar stops being flagged for my part. */
+  const keepBar = (measure: number) => {
+    if (!myPart) return;
+    const kb = { ...(score?.keptBars ?? {}) };
+    kb[myPart.id] = [...new Set([...(kb[myPart.id] ?? []), measure])];
+    setScore((s0) => (s0 ? { ...s0, keptBars: kb } : s0));
+    void updateScore(id, { keptBars: kb });
+  };
+  const applyFix = (measure: number, xml: string) => {
+    const next = parts.map((p, i) => (i === myIdx ? { ...p, xml } : p));
+    setParts(next);
+    const patch: Partial<SavedScore> = { parts: next, myPart: myIdx, partIndex: full ? null : myIdx };
+    setScore((s0) => (s0 ? { ...s0, ...patch } : s0));
+    void updateScore(id, patch);
+    keepBar(measure);
+  };
 
   // a video can be of the practice loop alone
   const videoLoop = useMemo(() => {
@@ -635,14 +655,28 @@ export default function ScorePage() {
               {checks.slice(0, 12).map((c, i) => (
                 <li key={i}>
                   {c.measure !== null
-                    ? <button type="button" className="linkbtn" onClick={() => seekTo(c.measure!)}>{c.text}</button>
+                    ? (
+                      <>
+                        <button type="button" className="linkbtn" onClick={() => seekTo(c.measure!)}>{c.text}</button>{' '}
+                        <span className="checkbtns">
+                          <button type="button" className="btn sm" onClick={() => setFixing(c.measure)} aria-label={`Fix bar ${tlNow?.barLabels[c.measure - 1] ?? c.measure}`}>Fix</button>
+                          <button type="button" className="btn sm ghost" onClick={() => keepBar(c.measure!)} aria-label={`Leave bar ${tlNow?.barLabels[c.measure - 1] ?? c.measure} as is`}>Leave as is</button>
+                        </span>
+                      </>
+                    )
                     : c.text}
                 </li>
               ))}
               {checks.length > 12 && <li>and {checks.length - 12} more.</li>}
             </ul>
-            <p className="muted small">Tap a line to jump to that bar. Flagged bars are marked on the score.</p>
+            <p className="muted small">Tap a line to jump to that bar. Fix a wrong note by hand, or choose Leave as is when the bar is right.</p>
           </details>
+        )}
+        {fixing !== null && partXml && (
+          <ScanBarReview xml={partXml} part={0} measure={fixing} label={tlNow?.barLabels[fixing - 1] ?? String(fixing)} files={[]} pageCount={0}
+            onClose={() => setFixing(null)}
+            onKeep={() => { keepBar(fixing); setFixing(null); }}
+            onApply={(xml) => { applyFix(fixing, xml); setFixing(null); }} />
         )}
         {loopShown
           ? (

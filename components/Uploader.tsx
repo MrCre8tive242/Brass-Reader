@@ -367,6 +367,16 @@ export default function Uploader({ addTo }: { addTo?: string }) {
               part={review.part} files={scanFiles} pageCount={review.pageCount}
               retry={review.engine === 'claude' ? retryBar : undefined}
               onClose={() => setChecking(null)}
+              onKeep={() => {
+                const single = review.summary.parts.length === 1;
+                setReview({
+                  ...review,
+                  flags: single ? review.flags.filter((flag) => flag.bar !== checking.label) : review.flags,
+                  warnings: single ? review.warnings.filter((warning) => warningBar(warning) !== checking.label) : review.warnings,
+                });
+                setApplied(`Bar ${checking.label} left as it is.`);
+                setChecking(null);
+              }}
               onApply={(xml) => {
                 const single = review.summary.parts.length === 1;
                 setReview({

@@ -27,6 +27,11 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 - Pitch: "Tune a note" (`components/Tuner.tsx`, `lib/tuner.ts`): hold one note, it listens ~3 s, stops, and says In tune / A little flat / Flat (±10 / ±25 cents) with a slide tip. The play-along readout now shows only the note name (no octave or cents), held so it does not flicker.
 - Not yet heard on a real iPhone: ask the player to record again (with headphones for "you + backing") and to try Tune a note.
 
+## Fair marking, grade, hand fixes (Nov 2026)
+- Pitch check: each note has a timing allowance (`GRACE_S` = 150 ms, never more than the note) in `PitchRun`: if the strict window is not green, the note is judged again on the widened window (right pitch only needs 20 % of the readings). The summary gives a grade (`gradeOf`: A 90+, B 80, C 70, D 60, F; in tune counts fully, a little off half) plus right notes / missed.
+- Fix by hand (`lib/noteEdit.ts`, in `ScanBarReview`): pick a note, Up/Down (takes the key signature), flat/natural/sharp (sign only when needed), Shorter/Longer (chords follow). "Leave as is" clears a flag: in the upload review it drops the warning; on the score page it is saved per part in `SavedScore.keptBars`. On the score page, "Fix" opens the window without the original photo (not stored) and saves the edited part into `parts`.
+- In one full e2e run `drums-play.spec.ts:167` failed once under load; it then passed 24/24 repeated. Watch it.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.

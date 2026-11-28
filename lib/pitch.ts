@@ -37,6 +37,8 @@ export interface JudgeOpts {
   minClarity?: number;
   /** How many times the microphone was read while this note was being judged: a short note cannot give three clear readings. */
   ticks?: number;
+  /** Share of the clear readings that must sit on the written note for it to be judged on them (default 0.35). */
+  onShare?: number;
 }
 
 /**
@@ -53,7 +55,7 @@ export function judgeNote(frames: Frame[], expectedMidi: number, opts: JudgeOpts
   const need = opts.ticks !== undefined ? Math.max(1, Math.min(want, Math.round(opts.ticks * 0.34))) : want;
   if (voiced.length < need) return { status: 'red', cents: null, reason: 'missed', frames: voiced.length };
   const on = voiced.filter((f) => Math.abs(f.midi - expectedMidi) * 100 <= ON_NOTE_CENTS);
-  const use = on.length >= need && on.length >= voiced.length * 0.35 ? on : voiced;
+  const use = on.length >= need && on.length >= voiced.length * (opts.onShare ?? 0.35) ? on : voiced;
   const cents = (median(use.map((f) => f.midi)) - expectedMidi) * 100;
   const a = Math.abs(cents);
   if (a <= GREEN_CENTS) return { status: 'green', cents, reason: 'ok', frames: voiced.length };
@@ -62,6 +64,10 @@ export function judgeNote(frames: Frame[], expectedMidi: number, opts: JudgeOpts
 }
 
 export interface ExpectedNote { timeQ: number; durQ: number; midi: number; measure: number }
+
+/** Timing allowance (seconds) either side of a note: a note played a little early or late still counts. */
+export const GRACE_S = 0.15;
+const RANK: Record<NoteStatus, number> = { green: 2, yellow: 1, red: 0 };
 
 /** The part of a note that is judged: skip the attack (the pitch settles) and the very end (the next note starts). */
 export function judgedWindow(n: ExpectedNote): [number, number] {
@@ -80,11 +86,18 @@ export class PitchRun {
   private win: [number, number][];
   private judged: boolean[];
   private ticks: number[];
+  /** Frames and readings in the note's window widened by the timing allowance. */
+  private wide: Frame[][];
+  private wideTicks: number[];
+  private grace: number[];
   private prevQ = -Infinity;
 
-  constructor(readonly notes: ExpectedNote[], private opts: { minFrames?: number; minClarity?: number } = {}) {
+  constructor(readonly notes: ExpectedNote[], private opts: { minFrames?: number; minClarity?: number; graceS?: number } = {}) {
     this.results = notes.map(() => undefined);
     this.buf = notes.map(() => []);
+    this.wide = notes.map(() => []);
+    this.wideTicks = notes.map(() => 0);
+    this.grace = notes.map(() => 0);
     this.win = notes.map(judgedWindow);
     this.judged = notes.map(() => false);
     this.ticks = notes.map(() => 0);
@@ -95,27 +108,43 @@ export class PitchRun {
     return expectedAt(this.notes, q);
   }
 
-  /** `frame` null = silence or no clear pitch. Returns indexes of notes judged by this call. */
-  push(q: number, frame: Frame | null): number[] {
+  /**
+   * `frame` null = silence or no clear pitch. `bpm` turns the timing allowance into beats. Returns indexes of notes
+   * judged by this call.
+   */
+  push(q: number, frame: Frame | null, bpm = 120): number[] {
     const done: number[] = [];
+    // the allowance, in beats: never more than the note itself (or half a beat)
+    const g = ((this.opts.graceS ?? GRACE_S) * bpm) / 60;
+    for (let i = 0; i < this.notes.length; i++) this.grace[i] = Math.min(g, 0.5, Math.max(this.notes[i].durQ, 0.25));
     if (q < this.prevQ - 0.5) {
       // looped or jumped back: close what was open, start a fresh pass
       for (const i of this.open(this.prevQ + 1e-6)) done.push(this.close(i));
       this.judged = this.notes.map(() => false);
       this.buf = this.notes.map(() => []);
       this.ticks = this.notes.map(() => 0);
+      this.wide = this.notes.map(() => []);
+      this.wideTicks = this.notes.map(() => 0);
     }
     // the first reading (the check began mid-score, or the microphone opened late) and a jump forward (a seek):
     // notes that were already over were never listened to, so they are left unjudged instead of marked missed
     if (this.prevQ === -Infinity || q - this.prevQ > 1.5) {
-      for (let i = 0; i < this.notes.length; i++) if (!this.judged[i] && this.win[i][1] < q) this.judged[i] = true;
+      for (let i = 0; i < this.notes.length; i++) {
+        if (this.judged[i] || this.win[i][1] >= q) continue;
+        // a note that was being listened to (still inside its timing allowance) is judged on what was heard
+        if (this.prevQ !== -Infinity && (this.ticks[i] > 0 || this.wide[i].length >= MIN_FRAMES)) done.push(this.close(i));
+        else this.judged[i] = true;
+      }
     }
     this.prevQ = q;
     for (let i = 0; i < this.notes.length; i++) {
-      if (this.win[i][0] > q) { if (this.notes[i].timeQ > q + 8) break; continue; }
+      const gi = this.grace[i];
+      if (this.win[i][0] - gi > q) { if (this.notes[i].timeQ > q + 8) break; continue; }
       if (this.judged[i]) continue;
-      if (q <= this.win[i][1]) { this.ticks[i]++; if (frame) this.buf[i].push(frame); }
-      else done.push(this.close(i));
+      if (q <= this.win[i][1] + gi) {
+        this.wideTicks[i]++; if (frame) this.wide[i].push(frame);
+        if (q >= this.win[i][0] && q <= this.win[i][1]) { this.ticks[i]++; if (frame) this.buf[i].push(frame); }
+      } else done.push(this.close(i));
     }
     return done;
   }
@@ -133,7 +162,11 @@ export class PitchRun {
 
   private close(i: number): number {
     this.judged[i] = true;
-    this.results[i] = judgeNote(this.buf[i], this.notes[i].midi, { ...this.opts, ticks: this.ticks[i] });
+    const strict = judgeNote(this.buf[i], this.notes[i].midi, { ...this.opts, ticks: this.ticks[i] });
+    if (strict.status === 'green') { this.results[i] = strict; return i; }
+    // a little early or late: the right note heard just outside its slot still counts
+    const loose = judgeNote(this.wide[i], this.notes[i].midi, { ...this.opts, ticks: this.wideTicks[i], onShare: 0.2 });
+    this.results[i] = RANK[loose.status] > RANK[strict.status] ? loose : strict;
     return i;
   }
 }
@@ -304,10 +337,27 @@ export interface RunSummary {
   pct: number | null;
   /** Bars with the most notes that were not green, worst first (written bar numbers). */
   worstBars: { measure: number; misses: number; notes: number }[];
+  /** Notes played that were the right note (in tune or a little off). */
+  right: number;
+  /** Notes not heard at all. */
+  missed: number;
+  /** 0-100: an in-tune note counts fully, a slightly-off one half. Null when nothing was judged. */
+  score: number | null;
+  /** Letter grade and a word for it, from the score. */
+  grade: { letter: 'A' | 'B' | 'C' | 'D' | 'F'; word: string } | null;
+}
+
+/** A for 90 and up, B 80, C 70, D 60, F below. */
+export function gradeOf(score: number): { letter: 'A' | 'B' | 'C' | 'D' | 'F'; word: string } {
+  if (score >= 90) return { letter: 'A', word: 'Excellent' };
+  if (score >= 80) return { letter: 'B', word: 'Very good' };
+  if (score >= 70) return { letter: 'C', word: 'Good' };
+  if (score >= 60) return { letter: 'D', word: 'Getting there' };
+  return { letter: 'F', word: 'Keep practising' };
 }
 
 export function summarise(notes: ExpectedNote[], results: (NoteResult | undefined)[]): RunSummary {
-  let green = 0, yellow = 0, red = 0;
+  let green = 0, yellow = 0, red = 0, missed = 0;
   const bars = new Map<number, { misses: number; notes: number }>();
   notes.forEach((n, i) => {
     const r = results[i];
@@ -315,7 +365,7 @@ export function summarise(notes: ExpectedNote[], results: (NoteResult | undefine
     const b = bars.get(n.measure) ?? { misses: 0, notes: 0 };
     b.notes++;
     if (r.status === 'green') green++;
-    else { b.misses++; if (r.status === 'yellow') yellow++; else red++; }
+    else { b.misses++; if (r.status === 'yellow') yellow++; else { red++; if (r.reason === 'missed') missed++; } }
     bars.set(n.measure, b);
   });
   const total = green + yellow + red;
@@ -324,7 +374,11 @@ export function summarise(notes: ExpectedNote[], results: (NoteResult | undefine
     .map(([measure, b]) => ({ measure, ...b }))
     .sort((a, b) => b.misses - a.misses || a.measure - b.measure)
     .slice(0, 3);
-  return { total, green, yellow, red, pct: total ? Math.round((green / total) * 100) : null, worstBars };
+  const score = total ? Math.round(((green + 0.5 * yellow) / total) * 100) : null;
+  return {
+    total, green, yellow, red, pct: total ? Math.round((green / total) * 100) : null, worstBars,
+    right: green + yellow, missed, score, grade: score === null ? null : gradeOf(score),
+  };
 }
 
 /** What to tell the player when the microphone cannot be used. */

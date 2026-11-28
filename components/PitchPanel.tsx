@@ -133,7 +133,7 @@ export default function PitchPanel({ getPlayer, session, notes, playing, enabled
       tracker.observe(notesRef.current, nominalQ, bpm, clear ? clear.midi : null);
       const ms = Math.round(tracker.lagS * 1000);
       if (Math.abs(ms - shown) >= 10) { shown = ms; setLagMs(ms); try { localStorage.setItem(LAG_KEY, String(tracker.lagS)); } catch { /* private mode */ } }
-      const done = run.push(q, clear ? { midi: clear.midi, clarity: clear.clarity } : null);
+      const done = run.push(q, clear ? { midi: clear.midi, clarity: clear.clarity } : null, bpm);
       if (done.length) cb.current.onResults(run.results.slice());
     }, TICK_MS);
     return () => {
@@ -180,7 +180,18 @@ export default function PitchPanel({ getPlayer, session, notes, playing, enabled
             ? <p>No notes were judged. Play a few bars with the check on.</p>
             : (
               <>
-                <p><strong data-testid="pitch-pct">{summary.pct}%</strong> of notes in tune <span className="muted small">({summary.green} green, {summary.yellow} yellow, {summary.red} red)</span></p>
+                {summary.grade && (
+                  <div className={`grade grade-${summary.grade.letter}`} data-testid="pitch-grade">
+                    <span className="grade-letter">{summary.grade.letter}</span>
+                    <span><strong data-testid="pitch-pct">{summary.score}%</strong> · {summary.grade.word}</span>
+                  </div>
+                )}
+                <p className="small" data-testid="pitch-breakdown">
+                  Right notes <strong>{summary.right} of {summary.total}</strong> · in tune {summary.green} · a little off {summary.yellow}
+                  {summary.red - summary.missed > 0 && <> · wrong {summary.red - summary.missed}</>}
+                  {summary.missed > 0 && <> · missed {summary.missed}</>}
+                </p>
+                <p className="muted small">Notes a little early or late still count. In tune counts fully, a little off counts half.</p>
                 {summary.worstBars.length > 0 && (
                   <div className="prow">
                     <span className="muted small">Most misses:</span>

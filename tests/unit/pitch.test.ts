@@ -72,6 +72,26 @@ describe('following a play-through', () => {
     expect(run.results[2]).toBeUndefined();
     expect(run.results[3]?.status).toBe('green');
   });
+  it('a right note played a little early or late still counts', () => {
+    // C D E F in quarters at 120 BPM; the player is 120 ms late on every note (0.24 beats)
+    const run = new PitchRun(notes);
+    for (let q = 0; q < 4.6; q += 0.04) {
+      const i = Math.floor(q - 0.24);
+      run.push(q, i >= 0 && i < notes.length && q - 0.24 - i > 0.08 ? { midi: notes[i].midi, clarity: 0.95 } : null, 120);
+    }
+    run.finish();
+    expect(run.results.map((r) => r?.status)).toEqual(['green', 'green', 'green', 'green']);
+  });
+  it('the summary gives a grade: in tune counts fully, a little off counts half', () => {
+    const r = (status: 'green' | 'yellow' | 'red', reason: 'ok' | 'flat' | 'wrong' | 'missed' = 'ok') => ({ status, cents: 0, reason, frames: 5 });
+    const s = summarise(notes, [r('green'), r('green'), r('yellow', 'flat'), r('red', 'missed')]);
+    expect(s.score).toBe(63);
+    expect(s.grade).toEqual({ letter: 'D', word: 'Getting there' });
+    expect(s.right).toBe(3);
+    expect(s.missed).toBe(1);
+    expect(summarise(notes, [r('green'), r('green'), r('green'), r('green')]).grade?.letter).toBe('A');
+    expect(summarise(notes, []).grade).toBeNull();
+  });
   it('a perfect run is 100 %', () => {
     const run = play([60, 62, 64, 65]);
     const s = summarise(notes, run.results);

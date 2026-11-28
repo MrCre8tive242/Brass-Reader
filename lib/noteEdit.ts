@@ -1,0 +1,137 @@
+/**
+ * Fixing a scanned bar by hand: move a note up or down, make it flat / natural / sharp, or make it shorter or longer.
+ * Works on the MusicXML of the whole score (written pitch), one note of one bar at a time.
+ */
+import { kid, kidNum, kidText, kids, parseXml, partsOf, serializeXml, type XEl } from './musicxml';
+
+export type NoteOp = 'up' | 'down' | 'flat' | 'natural' | 'sharp' | 'shorter' | 'longer';
+
+export interface BarNote {
+  index: number;
+  rest: boolean;
+  /** "Bb", "F#", "rest" */
+  name: string;
+  /** "quaver", "semiquaver"… (the names band players use) */
+  length: string;
+}
+
+const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+const TYPES = ['whole', 'half', 'quarter', 'eighth', '16th', '32nd', '64th'];
+const LENGTH_WORD: Record<string, string> = {
+  whole: 'semibreve', half: 'minim', quarter: 'crotchet', eighth: 'quaver', '16th': 'semiquaver', '32nd': 'demisemiquaver', '64th': 'hemidemisemiquaver',
+};
+const SHARP_ORDER = 'FCGDAEB';
+
+function keyAlter(fifths: number, step: string): number {
+  if (fifths > 0) return SHARP_ORDER.slice(0, fifths).includes(step) ? 1 : 0;
+  if (fifths < 0) return [...SHARP_ORDER].reverse().join('').slice(0, -fifths).includes(step) ? -1 : 0;
+  return 0;
+}
+
+/** The notes of a bar (grace notes left out), in order. */
+function notesOf(measure: XEl): XEl[] {
+  return kids(measure, 'note').filter((n) => !kid(n, 'grace'));
+}
+
+function measureAt(xml: string, part: number, measure: number) {
+  const doc = parseXml(xml);
+  const p = partsOf(doc)[part];
+  const ms = p ? kids(p, 'measure') : [];
+  const m = ms[measure - 1];
+  if (!m) throw new Error('That bar is not in the score.');
+  // the key signature in force: the last one at or before this bar
+  let fifths = 0;
+  for (let i = 0; i < measure; i++) for (const a of kids(ms[i], 'attributes')) { const k = kid(a, 'key'); const f = k ? kidNum(k, 'fifths') : null; if (f !== null) fifths = f; }
+  return { doc, m, fifths };
+}
+
+const ACC_SIGN: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': '', '1': '#', '2': 'x' };
+
+export function barNotes(xml: string, part: number, measure: number): BarNote[] {
+  const { m } = measureAt(xml, part, measure);
+  return notesOf(m).map((n, index) => {
+    const type = kidText(n, 'type') ?? '';
+    const dots = kids(n, 'dot').length;
+    const length = (dots ? 'dotted ' : '') + (LENGTH_WORD[type] ?? 'note');
+    const pitch = kid(n, 'pitch');
+    if (!pitch) return { index, rest: true, name: 'rest', length };
+    const step = kidText(pitch, 'step') ?? '?';
+    const alter = Math.round(kidNum(pitch, 'alter') ?? 0);
+    return { index, rest: false, name: step + (ACC_SIGN[String(alter)] ?? ''), length };
+  });
+}
+
+/** Put `<accidental>` in its place (after type and dots) with `value`, or take it away (null). */
+function setAccidental(note: XEl, value: string | null) {
+  const old = kid(note, 'accidental');
+  if (old) note.removeChild(old);
+  if (!value) return;
+  const el = note.ownerDocument.createElement('accidental');
+  el.appendChild(note.ownerDocument.createTextNode(value));
+  const after = [...kids(note, 'dot')].pop() ?? kid(note, 'type');
+  const ref = after ? after.nextSibling : null;
+  if (ref) note.insertBefore(el, ref); else note.appendChild(el);
+}
+
+function setText(parent: XEl, name: string, value: string, before?: XEl | null) {
+  let el = kid(parent, name);
+  if (!el) {
+    el = parent.ownerDocument.createElement(name);
+    if (before) parent.insertBefore(el, before); else parent.appendChild(el);
+  }
+  while (el.firstChild) el.removeChild(el.firstChild);
+  el.appendChild(parent.ownerDocument.createTextNode(value));
+}
+
+/** The notes sounding together with `note` (a chord), including it. */
+function chordOf(list: XEl[], i: number): XEl[] {
+  let a = i;
+  while (a > 0 && kid(list[a], 'chord')) a--;
+  let b = i;
+  while (b + 1 < list.length && kid(list[b + 1], 'chord')) b++;
+  return list.slice(a, b + 1);
+}
+
+/** Apply one change to note `index` of bar `measure` (1-based) of part `part`. Returns the new score. */
+export function editNote(xml: string, part: number, measure: number, index: number, op: NoteOp): string {
+  const { doc, m, fifths } = measureAt(xml, part, measure);
+  const list = notesOf(m);
+  const note = list[index];
+  if (!note) throw new Error('That note is not in the bar.');
+  const pitch = kid(note, 'pitch');
+  if (op === 'up' || op === 'down') {
+    if (!pitch) return xml;
+    let s = STEPS.indexOf(kidText(pitch, 'step') ?? 'C');
+    let oct = kidNum(pitch, 'octave') ?? 4;
+    s += op === 'up' ? 1 : -1;
+    if (s > 6) { s = 0; oct++; }
+    if (s < 0) { s = 6; oct--; }
+    const step = STEPS[s];
+    setText(pitch, 'step', step, pitch.firstChild as XEl | null);
+    setText(pitch, 'octave', String(oct));
+    // the new line or space takes the key signature's sharp or flat
+    const alter = keyAlter(fifths, step);
+    const al = kid(pitch, 'alter');
+    if (alter) setText(pitch, 'alter', String(alter), kid(pitch, 'octave')); else if (al) pitch.removeChild(al);
+    setAccidental(note, null);
+  } else if (op === 'flat' || op === 'natural' || op === 'sharp') {
+    if (!pitch) return xml;
+    const alter = op === 'flat' ? -1 : op === 'sharp' ? 1 : 0;
+    const al = kid(pitch, 'alter');
+    if (alter) setText(pitch, 'alter', String(alter), kid(pitch, 'octave')); else if (al) pitch.removeChild(al);
+    const step = kidText(pitch, 'step') ?? 'C';
+    // show the sign only when the key signature would not already give it
+    setAccidental(note, alter === keyAlter(fifths, step) ? null : op);
+  } else {
+    const type = kidText(note, 'type');
+    const t = type ? TYPES.indexOf(type) : -1;
+    const nt = t + (op === 'shorter' ? 1 : -1);
+    if (t < 0 || nt < 0 || nt >= TYPES.length) return xml;
+    for (const n of chordOf(list, index)) {
+      setText(n, 'type', TYPES[nt]);
+      const d = kidNum(n, 'duration');
+      if (d !== null) setText(n, 'duration', String(op === 'shorter' ? Math.max(1, Math.round(d / 2)) : d * 2));
+    }
+  }
+  return serializeXml(doc);
+}
