@@ -39,6 +39,6 @@ test('the pitch readout names the written note and shows the concert note in sma
   await openPractice(page, 'pitch');
   await page.getByRole('button', { name: 'Start pitch check' }).click();
   const heard = page.getByTestId('pitch-heard');
-  await expect(heard).toContainText(/Hearing C5/, { timeout: 10_000 }); // the part asks for written C5; the trumpet sounds Bb4
-  await expect(heard.locator('small')).toHaveText(/sounds Bb4/);
+  await expect(heard).toContainText(/Hearing C\b/, { timeout: 10_000 }); // the part asks for written C5; the trumpet sounds Bb4
+  await expect(heard.locator('small')).toHaveText(/sounds Bb\b/);
 });

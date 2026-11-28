@@ -39,11 +39,19 @@ test.describe('C2. record yourself', () => {
     await expect(page.getByTestId('take-row')).toHaveCount(1);
 
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download take 1' }).click()]);
-    expect(dl.suggestedFilename()).toMatch(/^Drone-take-1\.(webm|m4a|ogg)$/);
+    expect(dl.suggestedFilename()).toMatch(/^Drone-take-1\.wav$/);
     const bytes = fs.statSync(await dl.path()).size;
     expect(bytes).toBeGreaterThan(2000);
-    const head = fs.readFileSync(await dl.path()).subarray(0, 4).toString('hex');
-    expect(head).toBe('1a45dfa3'); // EBML header: a real webm file
+    const file = fs.readFileSync(await dl.path());
+    expect(file.subarray(0, 4).toString()).toBe('RIFF'); // raw, uncompressed recording (a real WAV file)
+    expect(file.subarray(8, 12).toString()).toBe('WAVE');
+    // the tone the fake microphone plays is in the take, clearly and at a steady level (no drop-outs)
+    const n = (file.length - 44) / 2, rate = file.readUInt32LE(24);
+    const pk: number[] = [];
+    for (let b = 0; b + rate / 10 <= n; b += rate / 10) { let m = 0; for (let i = b; i < b + rate / 10; i++) m = Math.max(m, Math.abs(file.readInt16LE(44 + i * 2))); pk.push(m / 32767); }
+    const mid = pk.slice(3, -2);
+    expect(Math.max(...mid)).toBeGreaterThan(0.8);
+    expect(Math.min(...mid)).toBeGreaterThan(Math.max(...mid) * 0.8);
 
     await page.getByRole('button', { name: 'Delete take 1' }).click();
     await expect(page.getByTestId('take-row')).toHaveCount(0);

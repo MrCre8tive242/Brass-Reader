@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Player } from '@/lib/player';
 import type { MicSession } from '@/lib/micSession';
 import type { Mic } from '@/lib/pitchMic';
-import { noteLabel, noteName } from '@/lib/pitchMic';
+import { plainName } from '@/lib/tuner';
+import Tuner from './Tuner';
 import { LagTracker, MIN_CLARITY, PitchRun, SHOW_CLARITY, expectedAt, micErrorMessage, midiToFreq, summarise, type ExpectedNote, type NoteResult, type RunSummary } from '@/lib/pitch';
 import { AlertIcon, MicIcon } from './Icons';
 
@@ -45,6 +46,7 @@ export default function PitchPanel({ getPlayer, session, notes, playing, enabled
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const heardRef = useRef('');
+  const heardAt = useRef(0);
   const shiftRef = useRef(writtenToConcert);
   shiftRef.current = writtenToConcert;
   const cb = useRef({ onResults });
@@ -118,10 +120,13 @@ export default function PitchPanel({ getPlayer, session, notes, playing, enabled
       const q = nominalQ - (tracker.lagS * bpm) / 60;
       const want = run ? expectedAt(notesRef.current, q) : null;
       const r = m.read(want !== null ? midiToFreq(want) : null);
-      const label = r && r.clarity >= SHOW_CLARITY ? noteLabel(r.midi - sh) : '';
-      if (label !== heardRef.current) {
+      // note name only, as the player reads it (no octave numbers or cents flickering by), held for a moment
+      const label = r && r.clarity >= SHOW_CLARITY ? plainName(r.midi - sh) : '';
+      const nowMs = performance.now();
+      if (label) heardAt.current = nowMs;
+      if (label !== heardRef.current && (label || nowMs - heardAt.current > 600)) {
         heardRef.current = label;
-        setHeard(label ? { written: label, concert: sh !== 0 && r ? noteName(r.midi) : '' } : null);
+        setHeard(label ? { written: label, concert: sh !== 0 && r ? plainName(r.midi) : '' } : null);
       }
       if (!run) return;
       const clear = r && r.clarity >= MIN_CLARITY ? r : null;
@@ -143,6 +148,10 @@ export default function PitchPanel({ getPlayer, session, notes, playing, enabled
 
   return (
     <div className="pitchpanel">
+      <h3 className="pitch-h">Tune a note</h3>
+      <p className="muted small tip">Play one long note and hold it. After about 3 seconds the app stops and tells you if you are in tune, flat or sharp.</p>
+      <Tuner getPlayer={getPlayer} session={session} writtenToConcert={writtenToConcert} partName={partName} lowestHz={lowestHz} />
+      <h3 className="pitch-h">Check my part with the music</h3>
       <p className="muted small tip">
         <strong>Headphones work best.</strong> Play {partName} along with the music: each note turns green (in tune), yellow (a little sharp or flat) or red (wrong or missed).
         Your own part is silent while the check is on. The microphone is only open while the music plays or this drawer is open.

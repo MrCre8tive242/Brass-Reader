@@ -553,3 +553,21 @@ details.warn summary strong { margin-right: 0.25em; }
 .scroll-score .tb-stage { overflow: hidden; }
 .scroll-score .tb-cursor { left: 30%; top: 5%; bottom: 5%; width: 3px; transform: translateX(-50%); background: #bc790c; opacity: 0.94; box-shadow: none; }
 @media (prefers-color-scheme: dark) { .scroll-score .tb-cursor { background: #f4c473; } }
+
+/* Tune a note */
+.tuner { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.tune-live p { margin: 4px 0; }
+.tune-result { border: 1px solid var(--line); border-radius: 12px; padding: 12px; text-align: center; background: var(--panel2); }
+.tune-note { font-size: 2.6rem; font-weight: 800; line-height: 1.1; }
+.tune-note small { font-size: 0.9rem; font-weight: 400; }
+.tune-verdict { font-size: 1.3rem; font-weight: 700; margin: 2px 0 10px; }
+.tune-result.ok .tune-verdict { color: var(--ok); }
+.tune-result.warn .tune-verdict { color: #e0a43a; }
+@media (prefers-color-scheme: light) { .tune-result.warn .tune-verdict { color: #9a5b00; } }
+.tune-result.bad .tune-verdict { color: var(--danger); }
+.tune-gauge { position: relative; height: 14px; border-radius: 7px; background: var(--line); margin: 0 6px; }
+.tg-zone { position: absolute; left: 40%; width: 20%; top: 0; bottom: 0; background: var(--ok); opacity: 0.45; border-radius: 7px; }
+.tg-dot { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--text); border: 3px solid var(--panel2); }
+.tune-scale { display: flex; justify-content: space-between; margin: 4px 2px 0; }
+.tune-tip { margin: 10px 0 0; }
+.pitch-h { font-size: 1rem; margin: 10px 0 4px; }

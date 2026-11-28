@@ -5,7 +5,10 @@ import type { MicSession } from '@/lib/micSession';
 import type { Mic } from '@/lib/pitchMic';
 import { micErrorMessage } from '@/lib/pitch';
 import { storageErrorMessage } from '@/lib/storage';
-import { MAX_TAKES, deleteTake, listTakes, pickRecorderMime, saveTake, takeExtension, type Take } from '@/lib/takes';
+import { MAX_TAKES, deleteTake, listTakes, saveTake, takeExtension, type Take } from '@/lib/takes';
+import { capturePcm, loadWorklet, type PcmRecorder } from '@/lib/pcmRecorder';
+import { encodeWav } from '@/lib/grooveAnalysis';
+import { cleanTake, levelHint } from '@/lib/takeAudio';
 import { newId } from '@/lib/library';
 import { AlertIcon, MicIcon } from './Icons';
 
@@ -23,6 +26,9 @@ interface Props {
   onBusy?: (busy: boolean) => void;
 }
 
+/** Longest take (a long chart played through once). */
+const MAX_TAKE_S = 8 * 60;
+
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export default function RecordPanel({ scoreId, title, getPlayer, session, playing, onTempo, onBusy }: Props) {
@@ -32,6 +38,10 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
   const [takes, setTakes] = useState<Take[]>([]);
   const [mode, setMode] = useState<Mode>('both');
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [level, setLevel] = useState(0);
+  const srcNode = useRef<AudioBufferSourceNode | null>(null);
+  const decoded = useRef(new Map<string, AudioBuffer>());
   const mic = useRef<Mic | null>(null);
   const armedRef = useRef(false);
   armedRef.current = armed;
@@ -47,38 +57,54 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
     if (armed) { session.release(); mic.current = null; setArmed(false); return; }
     const p = getPlayer();
     if (!p) return;
-    if (typeof MediaRecorder === 'undefined') { setError('This browser cannot record audio.'); return; }
     stopTake();
-    setError(null);
-    try { mic.current = await session.acquire(p.context); setArmed(true); } catch (e) { setError(micErrorMessage(e)); }
+    setError(null); setHint(null);
+    try {
+      mic.current = await session.acquire(p.context);
+      await loadWorklet(p.context).catch(() => {}); // ready now, so the take starts with the music
+      setArmed(true);
+    } catch (e) { setError(micErrorMessage(e)); }
   }
   useEffect(() => () => { if (armedRef.current) session.release(); stopAudio(); }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // record while the music plays: starts with Play (count-in included), stops at Pause or the end
+  // record while the music plays: starts with Play (count-in included), stops at Pause or the end.
+  // Raw samples, not the browser's compressed recorder (on iPhones it dropped out and sounded muffled).
   useEffect(() => {
     const m = mic.current, p = getPlayer();
     if (!armed || !playing || !m || !p) return;
-    const mime = pickRecorderMime((t) => MediaRecorder.isTypeSupported(t));
-    let rec: MediaRecorder;
-    try { rec = new MediaRecorder(m.stream, mime ? { mimeType: mime } : undefined); } catch (e) { setError(micErrorMessage(e)); return; }
-    const chunks: Blob[] = [];
-    const meta = { startMeasure: p.measure, bpm: p.currentBpm, countIn: p.countIn, offsetS: m.latencyS };
-    const t0 = performance.now();
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    rec.onstop = () => {
-      const durationS = (performance.now() - t0) / 1000;
-      setRecording(false);
-      if (durationS < 0.4 || !chunks.length) return;
-      const type = rec.mimeType || mime || 'audio/webm';
-      void saveTake({ id: newId(), scoreId, createdAt: Date.now(), mime: type, blob: new Blob(chunks, { type }), durationS, ...meta })
-        .then(setTakes).catch((e) => { setError(storageErrorMessage(e, 'the take')); refresh(); });
+    const ctx = p.context;
+    const t0 = ctx.currentTime;
+    const inputLag = Math.max(0, m.latencyS - m.windowS / 2);
+    const meta = { startMeasure: p.measure, bpm: p.currentBpm, countIn: p.countIn };
+    let rec: PcmRecorder | null = null, startedAt = t0, cancelled = false;
+    let meter: ReturnType<typeof setInterval> | undefined;
+    capturePcm(ctx, m.stream, { maxS: MAX_TAKE_S }).then((r) => {
+      if (cancelled) { r.cancel(); return; }
+      rec = r; startedAt = ctx.currentTime;
+      setRecording(true);
+      meter = setInterval(() => setLevel(r.level()), 100);
+    }).catch((e) => setError(micErrorMessage(e)));
+    return () => {
+      cancelled = true;
+      if (meter) clearInterval(meter);
+      setRecording(false); setLevel(0);
+      const r = rec;
+      rec = null;
+      if (!r) return;
+      // the take starts `startedAt - t0` after the music and hears it `inputLag` late: replay skips (or waits) the difference
+      const offsetS = inputLag - (startedAt - t0);
+      void r.stop().then(({ samples, rate }) => {
+        const durationS = samples.length / rate;
+        if (durationS < 0.4) return;
+        setHint(levelHint(cleanTake(samples, rate)));
+        const blob = new Blob([encodeWav(samples, rate) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' });
+        return saveTake({ id: newId(), scoreId, createdAt: Date.now(), mime: 'audio/wav', blob, durationS, offsetS, ...meta }).then(setTakes);
+      }).catch((e) => { setError(storageErrorMessage(e, 'the take')); refresh(); });
     };
-    rec.start(250);
-    setRecording(true);
-    return () => { if (rec.state !== 'inactive') rec.stop(); };
-  }, [armed, playing, getPlayer, scoreId]);
+  }, [armed, playing, getPlayer, scoreId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function stopAudio() {
+    if (srcNode.current) { srcNode.current.onended = null; try { srcNode.current.stop(); } catch { /* not started */ } srcNode.current = null; }
     audio.current?.pause();
     audio.current = null;
     if (audioUrl.current) { URL.revokeObjectURL(audioUrl.current); audioUrl.current = null; }
@@ -106,14 +132,31 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
       p.countIn = wasCount;
     }
     if (mode !== 'original') {
-      const url = URL.createObjectURL(t.blob);
-      audioUrl.current = url;
-      const a = new Audio(url);
-      audio.current = a;
-      // the recording lags what was played by the microphone's delay: skip that much so the two line up
-      try { a.currentTime = mode === 'both' ? t.offsetS : 0; } catch { /* not seekable yet */ }
-      a.onended = () => { setPlayingId(null); if (mode === 'you') stopAudio(); };
-      try { await a.play(); } catch { setError('The recording could not be played.'); stopTake(); return; }
+      // played through the same audio engine as the music: in step with it, and no fight between two players
+      // (on iPhones an <audio> element next to the music could duck in and out)
+      const ctx = p?.context;
+      let buf: AudioBuffer | null = decoded.current.get(t.id) ?? null;
+      if (ctx && !buf) {
+        try { buf = await ctx.decodeAudioData(await t.blob.arrayBuffer()); decoded.current.set(t.id, buf); } catch { buf = null; }
+      }
+      if (ctx && buf) {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        const off = mode === 'both' ? t.offsetS : 0;
+        const now = ctx.currentTime;
+        if (off >= 0) src.start(now, Math.min(off, buf.duration)); else src.start(now - off);
+        src.onended = () => { srcNode.current = null; setPlayingId(null); };
+        srcNode.current = src;
+      } else {
+        const url = URL.createObjectURL(t.blob);
+        audioUrl.current = url;
+        const a = new Audio(url);
+        audio.current = a;
+        try { a.currentTime = mode === 'both' ? Math.max(0, t.offsetS) : 0; } catch { /* not seekable yet */ }
+        a.onended = () => { setPlayingId(null); if (mode === 'you') stopAudio(); };
+        try { await a.play(); } catch { setError('The recording could not be played.'); stopTake(); return; }
+      }
     }
     setPlayingId(t.id);
   }
@@ -142,6 +185,12 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
         </button>
         {recording && <span className="recdot" data-testid="rec-indicator" role="status">Recording…</span>}
       </div>
+      {recording && (
+        <div className="meter" aria-label="Microphone level" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)} data-testid="rec-level">
+          <div className="meter-bar" style={{ width: `${Math.round(level * 100)}%`, background: level > 0.92 ? 'var(--danger)' : undefined }} />
+        </div>
+      )}
+      {hint && <p className="muted small" role="status" data-testid="take-hint">{hint}</p>}
       {armed && !recording && <p className="muted small">Press Play. Recording starts with the music (and the count-in) and stops at Pause.</p>}
       <fieldset className="modes">
         <legend className="muted small">Play a take</legend>

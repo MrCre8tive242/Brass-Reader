@@ -16,6 +16,19 @@ export async function startPcmRecorder(ctx: AudioContext, onFull?: () => void): 
   const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
   if (!md?.getUserMedia) throw Object.assign(new Error('unsupported'), { name: 'unsupported' });
   const stream = await md.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  try {
+    return await capturePcm(ctx, stream, { maxS: MAX_RECORD_S, onFull, ownStream: true });
+  } catch (e) {
+    for (const t of stream.getTracks()) t.stop();
+    throw e;
+  }
+}
+
+/**
+ * Record the raw samples of a microphone stream that is already open (shared with the pitch check). `ownStream`:
+ * the stream is closed with the recorder; otherwise its owner keeps it.
+ */
+export async function capturePcm(ctx: AudioContext, stream: MediaStream, opts: { maxS: number; onFull?: () => void; ownStream?: boolean }): Promise<PcmRecorder> {
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
@@ -25,16 +38,16 @@ export async function startPcmRecorder(ctx: AudioContext, onFull?: () => void): 
   sink.connect(ctx.destination);
   const chunks: Float32Array[] = [];
   let frames = 0;
-  const limit = Math.round(MAX_RECORD_S * ctx.sampleRate);
+  const limit = Math.round(opts.maxS * ctx.sampleRate);
   let full = false;
   const push = (c: Float32Array) => {
-    if (frames >= limit) { if (!full) { full = true; onFull?.(); } return; }
+    if (frames >= limit) { if (!full) { full = true; opts.onFull?.(); } return; }
     chunks.push(c); frames += c.length;
   };
   let node: AudioNode;
   if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
     try {
-      await ctx.audioWorklet.addModule('/pcm-recorder-worklet.js');
+      await loadWorklet(ctx);
       const w = new AudioWorkletNode(ctx, 'pcm-recorder', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
       w.port.onmessage = (e) => push(e.data as Float32Array);
       node = w;
@@ -51,7 +64,7 @@ export async function startPcmRecorder(ctx: AudioContext, onFull?: () => void): 
     if ('port' in node) { const port = (node as AudioWorkletNode).port; port.onmessage = null; try { port.postMessage('stop'); port.close(); } catch { /* ignore */ } }
     else (node as ScriptProcessorNode).onaudioprocess = null;
     chunks.length = 0;
-    for (const t of stream.getTracks()) t.stop();
+    if (opts.ownStream) for (const t of stream.getTracks()) t.stop();
   };
   return {
     level() {
@@ -71,6 +84,20 @@ export async function startPcmRecorder(ctx: AudioContext, onFull?: () => void): 
     },
     cancel: close,
   };
+}
+
+// the worklet module is added once per audio context: adding it again registers the processor twice, which fails,
+// and every recording after the first fell back to the old main-thread recorder (gaps when the page is busy)
+const worklets = new WeakMap<BaseAudioContext, Promise<void>>();
+/** Load the recorder worklet into `ctx` (once). Call it early (when recording is armed) so the take starts on time. */
+export function loadWorklet(ctx: BaseAudioContext): Promise<void> {
+  let p = worklets.get(ctx);
+  if (!p) {
+    p = ctx.audioWorklet.addModule('/pcm-recorder-worklet.js');
+    p.catch(() => worklets.delete(ctx));
+    worklets.set(ctx, p);
+  }
+  return p;
 }
 
 function scriptNode(ctx: AudioContext, push: (c: Float32Array) => void): AudioNode {

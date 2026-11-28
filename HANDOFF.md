@@ -22,6 +22,11 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 - **2-bar view:** the two bars sit side by side, with fingerings under the notes (`components/TwoBarView.tsx`).
 - **Download video:** MP4 when the browser can make one, otherwise WebM or a real-time recording (`lib/videoRender.ts`, `components/VideoDialog.tsx`).
 
+## Recording and pitch rework (Nov 2026)
+- Recording: takes are raw PCM from the shared mic (`capturePcm` in `lib/pcmRecorder.ts`), cleaned by `cleanTake` (`lib/takeAudio.ts`: DC removal + one steady gain, never pumping), saved as WAV, and replayed through the Web Audio context (not an `<audio>` element). The old compressed recorder dropped out and sounded muffled on the player's iPhone. The worklet module now loads once per context (`loadWorklet`): adding it twice used to drop later recordings to the main-thread fallback. A level meter shows while recording, and a hint follows a take that was too loud or too quiet.
+- Pitch: "Tune a note" (`components/Tuner.tsx`, `lib/tuner.ts`): hold one note, it listens ~3 s, stops, and says In tune / A little flat / Flat (±10 / ±25 cents) with a slide tip. The play-along readout now shows only the note name (no octave or cents), held so it does not flicker.
+- Not yet heard on a real iPhone: ask the player to record again (with headphones for "you + backing") and to try Tune a note.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.

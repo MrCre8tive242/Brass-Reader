@@ -38,6 +38,7 @@ export function takeExtension(mime: string): string {
   const m = mime.toLowerCase();
   if (m.includes('mp4') || m.includes('m4a') || m.includes('aac')) return 'm4a';
   if (m.includes('ogg')) return 'ogg';
+  if (m.includes('wav')) return 'wav';
   return 'webm';
 }
 
