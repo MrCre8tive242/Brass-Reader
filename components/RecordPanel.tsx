@@ -13,6 +13,10 @@ import { newId } from '@/lib/library';
 import { AlertIcon, MicIcon } from './Icons';
 
 type Mode = 'you' | 'both' | 'original';
+/** How a take is recorded: "just me" (no music, a click to keep time) or with the music (headphones required). */
+type RecWith = 'me' | 'music';
+const REC_KEY = 'br-rec-with';
+function savedRecWith(): RecWith { try { return localStorage.getItem(REC_KEY) === 'music' ? 'music' : 'me'; } catch { return 'me'; } }
 
 interface Props {
   scoreId: string;
@@ -39,6 +43,12 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
   const [mode, setMode] = useState<Mode>('both');
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [recWith, setRecWith] = useState<RecWith>('me');
+  const [phones, setPhones] = useState(false);
+  useEffect(() => { setRecWith(savedRecWith()); }, []);
+  const chooseRecWith = (v: RecWith) => { setRecWith(v); try { localStorage.setItem(REC_KEY, v); } catch { /* private mode */ } };
+  const recWithRef = useRef(recWith);
+  recWithRef.current = recWith;
   const [level, setLevel] = useState(0);
   const srcNode = useRef<AudioBufferSourceNode | null>(null);
   const decoded = useRef(new Map<string, AudioBuffer>());
@@ -76,6 +86,10 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
     const t0 = ctx.currentTime;
     const inputLag = Math.max(0, m.latencyS - m.windowS / 2);
     const meta = { startMeasure: p.measure, bpm: p.currentBpm, countIn: p.countIn };
+    // "just me": the microphone must hear only the player, so the music and drums go quiet and a click keeps time
+    const justMe = recWithRef.current === 'me';
+    const hadClick = p.metronome;
+    if (justMe) { p.setBackingSilent(true); p.metronome = true; }
     let rec: PcmRecorder | null = null, startedAt = t0, cancelled = false;
     let meter: ReturnType<typeof setInterval> | undefined;
     capturePcm(ctx, m.stream, { maxS: MAX_TAKE_S }).then((r) => {
@@ -86,6 +100,7 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
     }).catch((e) => setError(micErrorMessage(e)));
     return () => {
       cancelled = true;
+      if (justMe) { p.setBackingSilent(false); p.metronome = hadClick; }
       if (meter) clearInterval(meter);
       setRecording(false); setLevel(0);
       const r = rec;
@@ -177,10 +192,23 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
 
   return (
     <div className="recpanel">
-      <p className="muted small tip">Use headphones so the recording hears you and not the backing. Takes stay on this device (the newest {MAX_TAKES} are kept).</p>
+      <fieldset className="modes" disabled={armed}>
+        <legend className="muted small">Record</legend>
+        <label className="chk"><input type="radio" name="recwith" checked={recWith === 'me'} onChange={() => chooseRecWith('me')} /> Just me + metronome</label>
+        <label className="chk"><input type="radio" name="recwith" checked={recWith === 'music'} onChange={() => chooseRecWith('music')} /> Me + the music</label>
+      </fieldset>
+      {recWith === 'me'
+        ? <p className="muted small tip" data-testid="rec-justme">Like a voice recorder: the music stays silent while you record and you hear only the metronome to keep time. You can still play the take back with the music afterwards.</p>
+        : (
+          <div className="warn" data-testid="rec-phones">
+            <p><strong>Headphones required.</strong> Without them the microphone hears the music from the speaker and records it over you.</p>
+            <label className="chk"><input type="checkbox" checked={phones} onChange={(e) => setPhones(e.target.checked)} disabled={armed} /> I’m wearing headphones</label>
+          </div>
+        )}
+      <p className="muted small">Takes stay on this device (the newest {MAX_TAKES} are kept).</p>
       {error && <p className="error" role="alert"><AlertIcon size={18} /> {error}</p>}
       <div className="prow">
-        <button type="button" className={`btn sm${armed ? ' on' : ''}`} onClick={arm} aria-pressed={armed}>
+        <button type="button" className={`btn sm${armed ? ' on' : ''}`} onClick={arm} aria-pressed={armed} disabled={!armed && recWith === 'music' && !phones}>
           <MicIcon size={20} /> {armed ? 'Recording is on' : 'Record my next play-through'}
         </button>
         {recording && <span className="recdot" data-testid="rec-indicator" role="status">Recording…</span>}
@@ -191,7 +219,7 @@ export default function RecordPanel({ scoreId, title, getPlayer, session, playin
         </div>
       )}
       {hint && <p className="muted small" role="status" data-testid="take-hint">{hint}</p>}
-      {armed && !recording && <p className="muted small">Press Play. Recording starts with the music (and the count-in) and stops at Pause.</p>}
+      {armed && !recording && <p className="muted small">{recWith === 'me' ? 'Press Play. You will hear the count-in and the metronome; recording stops at Pause.' : 'Press Play. Recording starts with the music (and the count-in) and stops at Pause.'}</p>}
       <fieldset className="modes">
         <legend className="muted small">Play a take</legend>
         {([['you', 'You alone'], ['both', 'You + backing'], ['original', 'Original only']] as [Mode, string][]).map(([v, l]) => (

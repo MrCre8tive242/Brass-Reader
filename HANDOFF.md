@@ -32,6 +32,9 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 - Fix by hand (`lib/noteEdit.ts`, in `ScanBarReview`): pick a note, Up/Down (takes the key signature), flat/natural/sharp (sign only when needed), Shorter/Longer (chords follow). "Leave as is" clears a flag: in the upload review it drops the warning; on the score page it is saved per part in `SavedScore.keptBars`. On the score page, "Fix" opens the window without the original photo (not stored) and saves the edited part into `parts`.
 - In one full e2e run `drums-play.spec.ts:167` failed once under load; it then passed 24/24 repeated. Watch it.
 
+## Two ways to record (Nov 2026)
+- `RecordPanel`: "Just me + metronome" (default): while recording, `Player.setBackingSilent(true)` mutes the music and drums and the metronome is forced on; restored after. "Me + the music": the arm button stays disabled until "I'm wearing headphones" is ticked (asked again each visit). The choice is kept in localStorage `br-rec-with`.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.

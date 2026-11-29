@@ -85,6 +85,25 @@ test.describe('C2. record yourself', () => {
     await page.getByRole('button', { name: 'Stop take 1' }).click();
   });
 
+  test('two ways to record: just me + metronome is the default; me + the music needs headphones first', async ({ page }) => {
+    await openDrone(page, 'rc6');
+    await openPractice(page, 'record');
+    await expect(page.getByLabel('Just me + metronome')).toBeChecked();
+    await expect(page.getByTestId('rec-justme')).toBeVisible();
+    await page.getByLabel('Me + the music').check();
+    await expect(page.getByTestId('rec-phones')).toContainText('Headphones required');
+    const arm = page.getByRole('button', { name: 'Record my next play-through' });
+    await expect(arm).toBeDisabled();
+    await page.getByLabel('I’m wearing headphones').check();
+    await expect(arm).toBeEnabled();
+    // the choice is remembered on this device
+    await page.reload();
+    await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
+    await openPractice(page, 'record');
+    await expect(page.getByLabel('Me + the music')).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Record my next play-through' })).toBeDisabled(); // headphones asked again
+  });
+
   test('takes of one score do not show up in another', async ({ page }) => {
     await openDrone(page, 'rc3');
     await recordOne(page);

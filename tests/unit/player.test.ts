@@ -307,6 +307,19 @@ describe('Player drums', () => {
     p.dispose();
   });
 
+  it('recording "just me": the drums stay silent while the backing is off, and come back after', async () => {
+    const { p, hits, run } = setup();
+    p.setBpm(120);
+    p.setBackingSilent(true);
+    await p.play();
+    run(2);
+    expect(hits).toHaveLength(0);
+    p.setBackingSilent(false);
+    run(4);
+    expect(hits.length).toBeGreaterThan(0);
+    p.dispose();
+  });
+
   it('waits for the count-in and plays nothing before bar 1', async () => {
     const { p, hits, run } = setup();
     p.setBpm(60);

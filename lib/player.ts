@@ -197,6 +197,16 @@ export class Player {
   }
   /** Drums on or off, without losing the place. */
   setDrumsEnabled(on: boolean) { this.drumsOn = on; if (!on) this.drums.stop(); }
+  private backingSilent = false;
+  /**
+   * Silence the music and the drums (the clicks still sound): recording "just me", where the microphone must hear
+   * only the player. The cursor and the timing carry on as normal.
+   */
+  setBackingSilent(on: boolean) {
+    this.backingSilent = on;
+    this.master.gain.value = on ? 0 : 0.9;
+    if (on) this.drums.stop();
+  }
   setDrumsVolume(v: number) { this.drums.setVolume(v); }
 
   /** The audio context (the microphone is read through the same clock). */
@@ -466,7 +476,7 @@ export class Player {
       if (h.timeQ >= endQ - 1e-6) break;
       const t = this.timeOf(h.timeQ);
       if (t > horizon) break;
-      if (this.drumsOn) this.drums.hit(h, Math.max(t, this.ctx.currentTime), spq, this.bpm, h.timeQ);
+      if (this.drumsOn && !this.backingSilent) this.drums.hit(h, Math.max(t, this.ctx.currentTime), spq, this.bpm, h.timeQ);
       this.nextDrum++;
     }
     if (this.metronome) {
