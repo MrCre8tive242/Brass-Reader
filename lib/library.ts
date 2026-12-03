@@ -20,6 +20,8 @@ export interface SavedScore {
   origin?: 'scan' | 'musicxml';
   /** True if `sourceInstrument` was auto-detected from the music (not picked by the user). */
   sourceAuto?: boolean;
+  /** Key changes made with the assistant: an interval for every part, and one for my part alone. */
+  keyShift?: import('./assist').KeyShift;
   /** Flagged bars the player checked and kept ("Leave as is"), by part id: 1-based bar numbers. */
   keptBars?: Record<string, number[]>;
   /** Bars the reader itself was unsure about (printed bar label + what it said). */

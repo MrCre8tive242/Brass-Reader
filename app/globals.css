@@ -583,3 +583,8 @@ details.warn summary strong { margin-right: 0.25em; }
 .note-chips .btn.on .muted { color: inherit; opacity: 0.85; }
 .note-ops .btn[aria-label^="Make it"] { font-size: 1.25rem; }
 .note-ops .btn[aria-label="Make it shorter"], .note-ops .btn[aria-label="Make it longer"] { font-size: inherit; }
+.assist { margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.assist-row { display: flex; gap: 8px; }
+.assist-row .txt { flex: 1; min-width: 0; }
+.assist-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.assist-reply { margin: 8px 0 0; }

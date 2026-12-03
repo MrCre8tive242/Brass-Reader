@@ -35,6 +35,12 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 ## Two ways to record (Nov 2026)
 - `RecordPanel`: "Just me + metronome" (default): while recording, `Player.setBackingSilent(true)` mutes the music and drums and the metronome is forced on; restored after. "Me + the music": the arm button stays disabled until "I'm wearing headphones" is ticked (asked again each visit). The choice is kept in localStorage `br-rec-with`.
 
+## Ask (the assistant) (Dec 2026)
+- Practice drawer, first section "Ask" (`components/AssistBox.tsx`). The player types a request; `POST /api/assist` (`app/api/assist/route.ts`) sends it with a few score facts (key, instrument, bars, tempo, loop, view; never the notes) to the model (`ASSIST_MODEL`, default `claude-opus-5-5`, effort low, structured JSON output, server-side refusal fallback). Passcode and rate limits as for scanning (`ASSIST_RATE_LIMIT`, `ASSIST_DAILY_LIMIT`).
+- The model only picks actions (`lib/assist.ts`: key, transpose, octave, reset_key, tempo, loop, loop_off, metronome, instrument, view); `checkReply` drops anything malformed or out of range. The page (`runAssist`) carries them out with the app's own code: key changes are a `KeyShift` (interval for all parts + one for mine, saved as `SavedScore.keyShift`) applied with `transposeBy` after `fromConcert`; octaves of part of the song use the existing octave shifts. Undo restores a snapshot.
+- Key maths: `keyInterval` takes the shortest way and keeps F#/Gb apart. Major/minor is never changed.
+- Not tried against the live AI here (no key in the container): the browser tests fake `/api/assist`. First real check: ask something on the live site.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.

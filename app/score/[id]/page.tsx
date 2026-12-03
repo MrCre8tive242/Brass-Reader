@@ -15,7 +15,9 @@ import ScanBarReview from '@/components/ScanBarReview';
 import { getScore, updateScore, type ScoreViewMode, type SavedScore } from '@/lib/library';
 import { onStorageProblem } from '@/lib/storage';
 import { INSTRUMENTS, isInstrumentId, type InstrumentId } from '@/lib/instruments';
-import { toConcert, fromConcert } from '@/lib/transpose';
+import { toConcert, fromConcert, transposeBy, intervalFifths } from '@/lib/transpose';
+import AssistBox from '@/components/AssistBox';
+import { addIv, addKeyShift, isNoShift, keyInterval, keyName, semitoneInterval, type AssistAction, type AssistContext, type KeyShift } from '@/lib/assist';
 import { buildTimeline, measureAt, sliceTimeline } from '@/lib/timeline';
 import { toMidi } from '@/lib/midi';
 import { detectSourceInstrument, summariseScore } from '@/lib/musicxml';
@@ -84,6 +86,7 @@ export default function ScorePage() {
   const [fingerings, setFingerings] = useState(false);
   const [rangeOn, setRangeOn] = useState(true);
   const [shifts, setShifts] = useState<OctaveShift[]>([]);
+  const [keyShift, setKeyShift] = useState<KeyShift | undefined>(undefined);
   const [pitchOn, setPitchOn] = useState(false);
   const [pitchResults, setPitchResults] = useState<(NoteResult | undefined)[]>([]);
   const [checksOpen, setChecksOpen] = useState(false);
@@ -146,6 +149,7 @@ export default function ScorePage() {
         else setBpm(printed && printed >= 30 && printed <= 240 ? printed : 100);
         setLoop(s.loop ?? null);
         setShifts(s.octaveShifts ?? []);
+        setKeyShift(s.keyShift);
         if (s.loop) setLoopDraft(s.loop);
         setTrainer(normalizeTrainer(s.trainer));
         setDrums(normalizeDrums(s.drums));
@@ -169,7 +173,8 @@ export default function ScorePage() {
     if (!score || !repair || !myPart) return null;
     try {
       const concert = toConcert(repair.xml, source);
-      const mineXml = applyShifts(fromConcert(concert, target), shifts, target, myPart.id);
+      const ks = isNoShift(keyShift) ? null : keyShift!;
+      const mineXml = applyShifts(ks ? transposeBy(fromConcert(concert, target), addIv(ks.all, ks.mine)) : fromConcert(concert, target), shifts, target, myPart.id);
       const tlMine = buildTimeline(mineXml);
       const n = tlMine.measureCount;
       const warnings: string[] = [];
@@ -178,7 +183,8 @@ export default function ScorePage() {
         if (i === myIdx) return;
         try {
           const c = toConcert(analyseAndRepair(p.xml).xml, p.instrument);
-          const fit = fitBars(fromConcert(c, p.instrument), n);
+          const written = fromConcert(c, p.instrument);
+          const fit = fitBars(ks ? transposeBy(written, ks.all) : written, n);
           if (fit.added) warnings.push(`${p.name} has ${fit.bars - fit.added} bars but ${myPart.name} has ${n}: ${fit.added} bar${fit.added > 1 ? 's' : ''} of rests added at the end.`);
           if (fit.removed) warnings.push(`${p.name} has ${fit.bars + fit.removed} bars but ${myPart.name} has ${n}: the extra ${fit.removed} bar${fit.removed > 1 ? 's' : ''} will not play.`);
           others.push({ index: i, name: p.name, xml: fit.xml, tl: buildTimeline(fit.xml) });
@@ -193,7 +199,7 @@ export default function ScorePage() {
     } catch (e) {
       return { xml: '', mineXml: '', exportXml: '', tl: null, err: (e as Error).message, warnings: [] as string[] };
     }
-  }, [score, repair, myPart, myIdx, parts, source, target, full, shifts]);
+  }, [score, repair, myPart, myIdx, parts, source, target, full, shifts, keyShift]);
 
   // player lifecycle
   useEffect(() => {
@@ -524,6 +530,62 @@ export default function ScorePage() {
   const toggleMuteMine = () => { if (myPart) onMix(myPart.id, { mute: !myMuted }); };
   const onTarget = (t: InstrumentId) => { setTarget(t); lsSet(`target:${id}`, t); };
 
+  // ---- the assistant ("Ask"): what the score is now, and carrying out what it decided ----
+  const writtenKeyInfo = useMemo(() => {
+    const xml = derived?.mineXml;
+    if (!xml) return null;
+    const f = summariseScore(xml).parts[0]?.fifths ?? 0;
+    const minor = /<mode>\s*minor\s*<\/mode>/.test(xml.slice(0, 20000));
+    return { fifths: f, minor };
+  }, [derived?.mineXml]);
+  const assistContext: AssistContext | null = writtenKeyInfo && tlNow && score ? {
+    title: score.title, writtenKey: keyName(writtenKeyInfo.fifths, writtenKeyInfo.minor),
+    concertKey: keyName(writtenKeyInfo.fifths + INSTRUMENTS[target].fifths, writtenKeyInfo.minor),
+    instrument: target, bars: tlNow.measureCount, bpm, loop: loopNorm ? { from: loopNorm.from, to: loopNorm.to } : null,
+    metronome, view: viewMode, parts: parts.length,
+  } : null;
+  type Snap = { keyShift: KeyShift | undefined; shifts: OctaveShift[]; bpm: number; loop: LoopRange | null; metronome: boolean; target: InstrumentId; view: ScoreViewMode };
+  const undoStack = useRef<Snap[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const saveKey = (k: KeyShift | undefined) => { setKeyShift(k); setScore((s0) => (s0 ? { ...s0, keyShift: k } : s0)); void updateScore(id, { keyShift: k }); };
+  const saveShifts = (next: OctaveShift[]) => { setShifts(next); void updateScore(id, { octaveShifts: next }); };
+  const runAssist = (actions: AssistAction[]): boolean => {
+    if (!myPart || !writtenKeyInfo) return false;
+    undoStack.current.push({ keyShift, shifts, bpm, loop, metronome, target, view: viewMode });
+    setCanUndo(true);
+    let ks = keyShift, sh = shifts, fifths = writtenKeyInfo.fifths;
+    for (const a of actions) {
+      switch (a.type) {
+        case 'key': {
+          const iv = keyInterval(fifths, writtenKeyInfo.minor, a.tonic);
+          if (iv) { ks = addKeyShift(ks, iv, a.scope); fifths += intervalFifths(iv); }
+          break;
+        }
+        case 'transpose': { const iv = semitoneInterval(a.semitones); ks = addKeyShift(ks, iv, a.scope); fifths += intervalFifths(iv); break; }
+        case 'octave':
+          if (a.from === null || a.to === null) ks = addKeyShift(ks, { dia: 7 * a.octaves, chrom: 12 * a.octaves }, a.scope);
+          else sh = addShift(sh, { from: a.from, to: a.to, octaves: a.octaves, target, part: myPart.id });
+          break;
+        case 'reset_key': ks = undefined; sh = []; break;
+        case 'tempo': changeBpm(a.bpm); break;
+        case 'loop': changeLoop({ from: a.from, to: a.to }); break;
+        case 'loop_off': changeLoop(null); break;
+        case 'metronome': changeMetronome(a.on); break;
+        case 'instrument': onTarget(a.instrument); break;
+        case 'view': changeView(a.mode); break;
+      }
+    }
+    if (ks !== keyShift) saveKey(isNoShift(ks) ? undefined : ks);
+    if (sh !== shifts) saveShifts(sh);
+    return true;
+  };
+  const undoAssist = () => {
+    const s0 = undoStack.current.pop();
+    if (!s0) return;
+    saveKey(s0.keyShift); saveShifts(s0.shifts); changeBpm(s0.bpm); changeLoop(s0.loop); changeMetronome(s0.metronome); onTarget(s0.target); changeView(s0.view);
+    setCanUndo(undoStack.current.length > 0);
+  };
+
   const sourceHint = useMemo(() => {
     if (!partXml || !myPart) return undefined;
     const d = detectSourceInstrument(partXml);
@@ -601,7 +663,7 @@ export default function ScorePage() {
   const drumStatusLine = groove ? (drums.on ? groove.name.replace(/^Starter /, '') : `${groove.name.replace(/^Starter /, '')} · muted`) : 'None';
   // in the order a rehearsal uses them
   const practiceTabs = [
-    { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
+    { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
     { id: 'record', label: 'Record', on: recBusy }, { id: 'band', label: 'Band' },
     { id: 'fingerings', label: fingerWord, on: fingerShown }, { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
   ];
@@ -753,6 +815,9 @@ export default function ScorePage() {
         />
       </main>
       <PracticeSheet open={practiceOpen} onClose={() => setPracticeOpen(false)} tabs={practiceTabs}>
+        <Section id="ask" title="Ask" status="Type what you want done" open>
+          <AssistBox context={assistContext} onActions={runAssist} canUndo={canUndo} onUndo={undoAssist} />
+        </Section>
         <Section id="loop" title="Loop and speed trainer" open status={loopStatus} live={!!loopNow}>
           <LoopPanel measureCount={measureCount} loop={normalizeLoop(loop, measureCount)} draft={loopDraft} trainer={trainer} onDraft={setLoopDraft} onLoop={changeLoop} onTrainer={changeTrainer} />
         </Section>

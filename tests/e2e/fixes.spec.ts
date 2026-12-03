@@ -229,8 +229,10 @@ test('zoom -/+ resizes the score, persists, and is limited', async ({ page }) =>
   await page.reload();
   await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
   await expect.poll(async () => (await rect(page, '.score-host svg')).h).toBeGreaterThan(h0 * 1.2);
-  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Zoom out' }).click({ force: true, trial: false }).catch(() => {});
-  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+  // click until the smallest size is reached (each click waits for the button, instead of firing blind)
+  const out = page.getByRole('button', { name: 'Zoom out' });
+  for (let i = 0; i < 20 && !(await out.isDisabled()); i++) { await out.click(); await page.waitForTimeout(50); }
+  await expect(out).toBeDisabled();
 });
 
 test('rotating while the cursor is deep in the score re-scrolls to the cursor', async ({ page }) => {

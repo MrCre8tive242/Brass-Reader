@@ -62,13 +62,14 @@ test.describe('the practice drawer is a real dialog', () => {
     expect(errs).toEqual([]);
   });
 
-  test('the Loop section is first and open, and a section chip opens and shows another one', async ({ page }) => {
+  test('Ask is first, then Loop (both open), and a section chip opens and shows another one', async ({ page }) => {
     await openScore(page, 'scale.musicxml', 'dlg2');
     await openPractice(page);
     const titles = await sheet(page).locator('.psec > summary').allTextContents();
-    expect(titles[0]).toMatch(/Loop/);
+    expect(titles[0]).toMatch(/Ask/);
     // in the order a rehearsal uses them
-    expect((await sheet(page).locator('.psec-title').allTextContents()).map((t) => t.split(' ')[0])).toEqual(['Loop', 'Drums', 'Pitch', 'Record', 'Band', 'Fingerings', 'Range']);
+    expect((await sheet(page).locator('.psec-title').allTextContents()).map((t) => t.split(' ')[0])).toEqual(['Ask', 'Loop', 'Drums', 'Pitch', 'Record', 'Band', 'Fingerings', 'Range']);
+    await expect(page.getByTestId('sec-ask')).toHaveAttribute('open', '');
     await expect(page.getByTestId('sec-loop')).toHaveAttribute('open', '');
     await sheet(page).getByRole('link', { name: 'Drums' }).click();
     await expect(page.getByTestId('sec-drums')).toHaveAttribute('open', '');

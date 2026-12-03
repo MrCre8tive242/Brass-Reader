@@ -281,3 +281,14 @@ export function fromConcert(concertXml: string, to: InstrumentId): string {
   }
   return serializeXml(doc);
 }
+
+/**
+ * Move every note of `xml` by `iv` (written pitch in, written pitch out): the key signature follows and notes are
+ * spelt in the new key. Used for "change the key" and "the whole song up an octave".
+ */
+export function transposeBy(xml: string, iv: Interval): string {
+  if (!iv.dia && !iv.chrom) return xml;
+  const doc = parseXml(xml);
+  transposeDoc(doc, { defaultInterval: iv, honourTranspose: false });
+  return serializeXml(doc);
+}
