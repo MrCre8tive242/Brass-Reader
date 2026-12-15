@@ -8,6 +8,7 @@ import { newId, saveScore, getScore, type SavedScore } from '@/lib/library';
 import { addPartsTo, songPartsOf } from '@/lib/song';
 import { INSTRUMENT_IDS, INSTRUMENTS, type InstrumentId } from '@/lib/instruments';
 import { AlertIcon, CameraIcon, CheckIcon, CloseIcon, FileIcon, MusicIcon, RotateIcon } from './Icons';
+import { compareScans } from '@/lib/compareScans';
 import ScanBarReview from './ScanBarReview';
 import { barsToReview, warningBar } from '@/lib/scanReview';
 import type { BarReadingContext } from '@/lib/omrPrompt';
@@ -21,6 +22,7 @@ interface Review {
   summary: ScoreSummary;
   title: string;
   pageCount: number;
+  checked?: boolean;
   /** Chosen part, or 'all'. */
   part: number | 'all';
 }
@@ -43,6 +45,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
   useEffect(() => { if (addTo) getScore(addTo).then((s) => setTarget(s ?? null)).catch(() => setTarget(null)); }, [addTo]);
   const [items, setItems] = useState<Item[]>([]);
   const [source, setSource] = useState<InstrumentId | 'auto'>('auto');
+  const [doubleCheck, setDoubleCheck] = useState(false);
   const [partHint, setPartHint] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -110,6 +113,10 @@ export default function Uploader({ addTo }: { addTo?: string }) {
     if (!list || list.length === 0) return;
     const files = Array.from(list);
     const xml = files.find(isMusicXml);
+    if (xml && files.length > 1) {
+      setError({ message: 'Open one MusicXML file at a time, separately from photos and PDFs.', code: 'xml' });
+      return;
+    }
     if (xml) { void openXmlFile(xml); return; }
     setError(null); setReview(null);
     const next: Item[] = files.map((file) => {
@@ -148,9 +155,23 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       setBusy(engine === 'audiveris' ? 'Reading with the free reader…' : several ? `Reading ${p.images.length} parts of the page at once…` : 'Reading the music…');
       const hints = { instrument: source === 'auto' ? undefined : source, part: partHint.trim() || undefined };
       const r = await callOmr({ images: p.images, tiles: p.tiles, hints }, engine);
+      let checked = false;
+      if (doubleCheck && r.engine === 'claude') {
+        setBusy('Reading again to compare pitches, rhythms and bar counts…');
+        try {
+          const second = await callOmr({ images: p.images, tiles: p.tiles, hints: { ...hints, crossCheck: true } }, 'claude');
+          const diff = compareScans(r.musicxml, second.musicxml);
+          r.flags = [...(r.flags ?? []), ...diff.flags];
+          r.warnings = [...new Set([...(r.warnings ?? []), ...diff.warnings])];
+          checked = true;
+        } catch {
+          r.warnings = [...(r.warnings ?? []), 'The second scan could not finish. Only the first reading is shown.'];
+        }
+      }
       const summary = summariseScore(r.musicxml);
       const t = summary.title === 'Untitled score' ? titleFromName(items[0].file.name) : summary.title;
-      setReview({ xml: r.musicxml, engine: r.engine, warnings: r.warnings ?? [], flags: r.flags ?? [], summary, title: t, part: 0, pageCount: p.tiles.length });
+      setChecking(null);
+      setReview({ checked, xml: r.musicxml, engine: r.engine, warnings: r.warnings ?? [], flags: r.flags ?? [], summary, title: t, part: 0, pageCount: p.tiles.length });
       setBusy(null);
     } catch (e) {
       const err = e as OmrError;
@@ -189,6 +210,8 @@ export default function Uploader({ addTo }: { addTo?: string }) {
 
   const hasPdfOnly = items.length > 0 && items.every((i) => !i.url);
   const shown = review ? (review.part === 'all' ? review.summary.parts[0] : review.summary.parts[review.part]) : undefined;
+  const reviewBars = useMemo(() => review && review.part !== 'all'
+    ? barsToReview(review.xml, review.part) : [], [review?.xml, review?.part]);
   const flaggedBars = useMemo(() => {
     if (!review || review.part === 'all') return [];
     const labels = [...review.flags.map((flag) => flag.bar), ...review.warnings.flatMap((warning) => warningBar(warning) ?? [])];
@@ -270,6 +293,10 @@ export default function Uploader({ addTo }: { addTo?: string }) {
               <input className="sel" type="password" autoComplete="off" value={passcode} onChange={(e) => setPass(e.target.value)} aria-label="Passcode" data-testid="passcode-input" />
             </label>
           )}
+          {!review && <label className="chk wide">
+            <input type="checkbox" disabled={!!busy} checked={doubleCheck} onChange={e => setDoubleCheck(e.target.checked)} />
+            Double-check notes and bar counts (one extra scan with the main reader)
+          </label>}
           {!review && (
             <button type="button" className="btn primary big" disabled={!!busy} onClick={() => read('auto')}>
               {hasPdfOnly ? 'Read PDF' : `Read ${items.length} page${items.length > 1 ? 's' : ''}`}
@@ -311,7 +338,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
           {review.summary.parts.length > 1 && (
             <label className="picker-one">
               <span className="muted small">{review.summary.parts.length} parts were found. Which one is yours?</span>
-              <select className="sel" aria-label="Your part" value={String(review.part)} onChange={(e) => setReview({ ...review, part: e.target.value === 'all' ? 'all' : Number(e.target.value) })}>
+              <select className="sel" aria-label="Your part" value={String(review.part)} onChange={(e) => { setChecking(null); setReview({ ...review, part: e.target.value === 'all' ? 'all' : Number(e.target.value) }); }}>
                 {review.summary.parts.map((p) => <option key={p.index} value={p.index}>{p.name}{p.clef ? ` (${p.clef} clef)` : ''}</option>)}
                 <option value="all">All parts together</option>
               </select>
@@ -338,6 +365,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
           )}
           {mismatch && <p className="warnline"><AlertIcon size={18} /> {mismatch}</p>}
           {thin && <p className="warnline"><AlertIcon size={18} /> Very little music was found. Make sure the photo is sharp and shows the whole page.</p>}
+          {review.checked && <p className="muted small">Two scans compared. Review the first reading against your original before playing.</p>}
           {review.warnings.length > 0 ? (
             <div className="warn" data-testid="review-warnings">
               <strong>{review.warnings.length === 1 ? '1 thing to check' : `${review.warnings.length} things to check`} against your sheet</strong>
@@ -361,9 +389,19 @@ export default function Uploader({ addTo }: { addTo?: string }) {
               ))}
             </div>
           )}
+          {reviewBars.length > 0 && !checking && (
+            <label className="row">Compare with original
+              <select className="sel" aria-label="Choose a bar to compare" value="" onChange={(e) => {
+                setChecking(reviewBars[Number(e.target.value) - 1] ?? null);
+              }}>
+                <option value="">Choose any bar…</option>
+                {reviewBars.map(b => <option key={b.measure} value={b.measure}>Bar {b.label}</option>)}
+              </select>
+            </label>
+          )}
           {applied && <p className="okline" role="status">{applied}</p>}
           {checking && review.part !== 'all' && (
-            <ScanBarReview xml={review.xml} measure={checking.measure} label={checking.label}
+            <ScanBarReview key={checking.measure} xml={review.xml} measure={checking.measure} label={checking.label}
               part={review.part} files={scanFiles} pageCount={review.pageCount}
               retry={review.engine === 'claude' ? retryBar : undefined}
               onClose={() => setChecking(null)}

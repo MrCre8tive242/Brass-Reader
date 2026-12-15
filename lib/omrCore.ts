@@ -104,7 +104,8 @@ export function readOptions(body: { tiles?: unknown; hints?: unknown }, imageCou
   const hints: OmrHints = {};
   if (body.hints !== undefined) {
     if (!body.hints || typeof body.hints !== 'object' || Array.isArray(body.hints)) return 'hints must be an object.';
-    const h = body.hints as { instrument?: unknown; part?: unknown; bar?: unknown };
+    const h = body.hints as { instrument?: unknown; part?: unknown; bar?: unknown; crossCheck?: unknown };
+    if (h.crossCheck === true) hints.crossCheck = true;
     if (h.instrument !== undefined && h.instrument !== null) {
       if (!isInstrumentId(h.instrument)) return 'Unknown instrument in hints.';
       hints.instrument = h.instrument;
@@ -176,6 +177,13 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
     return { part: many ? part?.name || `part ${i.part + 1}` : undefined, label: i.label, raw: part?.bars[i.measure - 1]?.raw, what: sumProblem(i) };
   });
   const warnings = [...conv.warnings, ...rep.warnings];
+  for (const part of r.score.parts) {
+    part.bars.forEach((bar, i) => {
+      if (i > 0 && Number(bar.label) !== Number(part.bars[i - 1].label) + 1) {
+        warnings.push(`Bar ${bar.label} follows bar ${part.bars[i - 1].label}. Check for skipped or duplicate bars.`);
+      }
+    });
+  }
   r.score.parts.forEach((part, pi) => part.bars.forEach((b) => {
     if (!b.problems.length) return;
     const label = b.label === '0' ? 'Pickup' : b.label;

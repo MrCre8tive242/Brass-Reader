@@ -1,0 +1,53 @@
+import { kid, kids, kidNum, kidText, parseXml, partsOf, pitchToMidi } from './musicxml';
+import { readFlow } from './timeline';
+
+function signature(xml: string) {
+  const parts = partsOf(parseXml(xml));
+  const { labels, flow } = readFlow(parts);
+  const lines = parts.map(part => {
+    let divisions = 1, key = 0, time = '', clef = '';
+    return kids(part, 'measure').map(m => {
+      const a = kid(m, 'attributes');
+      if (a) {
+        divisions = kidNum(a, 'divisions') || divisions;
+        const k = kid(a, 'key'), t = kid(a, 'time'), c = kid(a, 'clef');
+        if (k) key = kidNum(k, 'fifths') ?? key;
+        if (t) time = kidText(t,'beats') + '/' + kidText(t,'beat-type');
+        if (c) clef = String(c.textContent).replace(/\s/g,'');
+      }
+      const notes = kids(m, 'note').map(n => {
+        const pitch = kid(n, 'pitch');
+        return [pitch ? pitchToMidi(pitch) : null, (kidNum(n,'duration') ?? 0) / divisions,
+          !!kid(n,'chord'), !!kid(n,'grace'), kids(n,'tie').map(t => t.getAttribute('type')).sort()];
+      });
+      return JSON.stringify([key,time,clef,notes]);
+    });
+  });
+  return { labels, lines, flow };
+}
+
+// Compare written bars before expanding repeats. A missing bar shifts every later
+// position, so report the count and first divergence instead of blaming the tail.
+export function compareScans(first: string, second: string) {
+  const a = signature(first), b = signature(second);
+  const warnings: string[] = [];
+  const flags: { bar: string; text: string }[] = [];
+  if (a.lines.length !== b.lines.length) {
+    warnings.push('The scans found different numbers of parts. Check the instrument and scan one part at a time.');
+    return { warnings, flags };
+  }
+  const mismatch = a.labels.length !== b.labels.length || a.lines.some((l,i) => l.length !== b.lines[i].length);
+  if (mismatch) warnings.push(`The two scans disagree on bar counts (${a.lines.map(l => l.length).join('/')} vs ${b.lines.map(l => l.length).join('/')}). Check for missing or extra bars before saving.`);
+  for (let i = 0; i < a.labels.length; i++) {
+    const bar = a.labels[i];
+    const different = a.lines.some((line, part) => line[i] !== b.lines[part][i]);
+    const flow = JSON.stringify(a.flow[i]) !== JSON.stringify(b.flow[i]);
+    if (!different && !flow && !(mismatch && i === a.labels.length - 1)) continue;
+    const text = mismatch ? 'Check the bar boundary and the following music.'
+      : different ? 'The two scans disagree on the notes, rhythm or signatures.' : 'The scans disagree on repeats or endings.';
+    flags.push({ bar, text });
+    warnings.push((bar === 'Pickup' ? 'Pickup bar' : 'Bar ' + bar) + ': ' + text);
+    if (mismatch) break;
+  }
+  return { flags, warnings };
+}

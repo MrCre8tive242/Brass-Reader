@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ScoreView, { type ScoreViewHandle } from '@/components/ScoreView';
+import TrumpetGuide from '@/components/TrumpetGuide';
 import TwoBarView, { type TwoBarHandle } from '@/components/TwoBarView';
 import FingerStylePicker from '@/components/FingerStylePicker';
 import VideoDialog, { type VideoChoices } from '@/components/VideoDialog';
@@ -76,6 +77,8 @@ export default function ScorePage() {
   const [loadTry, setLoadTry] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showHorn, setShowHorn] = useState(false);
+  const hornQ = useCallback(() => player.current?.currentQ() ?? 0, []);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [loop, setLoop] = useState<LoopRange | null>(null);
   const [loopDraft, setLoopDraft] = useState<LoopRange>({ from: 1, to: 2 });
@@ -662,7 +665,9 @@ export default function ScorePage() {
     : 'Off';
   const drumStatusLine = groove ? (drums.on ? groove.name.replace(/^Starter /, '') : `${groove.name.replace(/^Starter /, '')} · muted`) : 'None';
   // in the order a rehearsal uses them
+  const guided = target === 'trumpet' && showHorn;
   const practiceTabs = [
+    ...(target === 'trumpet' ? [{ id: 'trumpet', label: 'Trumpet', on: guided }] : []),
     { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
     { id: 'record', label: 'Record', on: recBusy }, { id: 'band', label: 'Band' },
     { id: 'fingerings', label: fingerWord, on: fingerShown }, { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
@@ -768,6 +773,7 @@ export default function ScorePage() {
             {viewMode !== 'full' && <FingerStylePicker value={fingerStyle} onChange={changeFingerStyle} label={fingerWord === 'Slide' ? 'Slide' : 'Fingerings'} slide={target === 'trombone'} />}
           </div>
         )}
+        {guided && derived?.tl && <TrumpetGuide notes={myNotes} getQ={hornQ} />}
         {derived && !derived.err && viewMode !== 'full' && derived.tl && (
           <TwoBarView
             key={viewMode}
@@ -815,6 +821,14 @@ export default function ScorePage() {
         />
       </main>
       <PracticeSheet open={practiceOpen} onClose={() => setPracticeOpen(false)} tabs={practiceTabs}>
+        {target === 'trumpet' && <Section id="trumpet" title="Trumpet guide" status={guided ? 'On' : 'Off'} live={guided}>
+          <p className="muted small">Follow the moving valves and written notes above two bars of music. For chords, the guide shows the highest sounding note of your part.</p>
+          <button type="button" className="btn primary" aria-pressed={guided} onClick={() => {
+            if (!guided) changeView('twobar');
+            setShowHorn(!guided);
+            setPracticeOpen(false);
+          }}>{guided ? 'Hide trumpet guide' : 'Show trumpet guide'}</button>
+        </Section>}
         <Section id="ask" title="Ask" status="Type what you want done" open>
           <AssistBox context={assistContext} onActions={runAssist} canUndo={canUndo} onUndo={undoAssist} />
         </Section>
@@ -889,7 +903,7 @@ export default function ScorePage() {
           loop={videoLoop}
           slide={target === 'trombone'}
           hasDrums={!!groove}
-          initial={{ view: viewMode === 'full' ? 'full' : 'twobar', orientation: 'portrait', style: fingerStyle, drums: drums.on, countIn: true, loopOnly: false }}
+          initial={{ trumpet: target === 'trumpet' ? guided : undefined, view: viewMode === 'full' ? 'full' : 'twobar', orientation: guided ? 'landscape' : 'portrait', style: fingerStyle, drums: drums.on, countIn: true, loopOnly: false }}
           onChoose={(c) => changeFingerStyle(c.style)}
           onClose={() => setVideoOpen(false)}
           build={(c: VideoChoices): VideoJob => {
@@ -898,7 +912,7 @@ export default function ScorePage() {
             const tl = part ?? derived.tl!;
             return {
               title: score.title, instrumentName: INSTRUMENTS[target].name, bpm, xml: derived.mineXml, tl, wholeTl: derived.tl!, myIdx, instrument: target,
-              view: c.view, orientation: c.orientation, style: c.style, countIn: c.countIn,
+              trumpet: c.trumpet, view: c.view, orientation: c.orientation, style: c.style, countIn: c.countIn,
               audio: {
                 tl, bpm,
                 partInstruments: parts.map((p, i) => (i === myIdx ? target : p.instrument)),

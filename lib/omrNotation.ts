@@ -507,7 +507,14 @@ export function mergeCorrections(base: NScore, fixText: string): number {
     for (const b of fp.bars) {
       const idx = target.bars.findIndex((x) => x.label === b.label);
       if (idx < 0) continue;
-      target.bars[idx] = b;
+      // A rhythm correction often omits the barline, volta and signature.
+      const original = target.bars[idx];
+      target.bars[idx] = {
+        ...b, repeatStart: original.repeatStart || b.repeatStart, repeatEnd: original.repeatEnd || b.repeatEnd,
+        times: b.times ?? original.times, endingStart: b.endingStart ?? original.endingStart,
+        endingStop: original.endingStop || b.endingStop, marks: [...new Set([...original.marks, ...b.marks])],
+        key: b.key ?? original.key, time: b.time ?? original.time, clef: b.clef ?? original.clef,
+      };
       replaced++;
     }
   });
@@ -613,7 +620,10 @@ export function mergeStripReadings(texts: string[]): string | null {
     if (score.parts.length !== 1 || score.parts[0].bars.length === 0) return null;
     const part = score.parts[0];
     const labels = part.bars.map((b) => Number(b.label));
-    const last = Math.max(...labels);
+    // A reader may use printed numbers instead of restarting each crop at 1.
+    // A gap or duplicate inside a crop needs the whole-page fallback.
+    if (labels.some((v, i) => v !== labels[0] + i) || (k > 0 && labels[0] > 1 && labels[0] !== offset + 1)) return null;
+    const last = labels[labels.length - 1];
     if (k === 0) {
       out.push(text);
       state = endState(part);
@@ -621,7 +631,7 @@ export function mergeStripReadings(texts: string[]): string | null {
       continue;
     }
     // a pickup does not exist after the first strip: its bar becomes an ordinary one and the rest follow it
-    const shift = offset + (labels.includes(0) ? 1 : 0);
+    const shift = offset + 1 - labels[0];
     const headerChanges: string[] = [];
     const seen = { clef: false, key: false, time: false };
     const body: string[] = [];

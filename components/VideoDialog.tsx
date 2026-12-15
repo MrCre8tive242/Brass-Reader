@@ -8,7 +8,7 @@ import type { VideoJob, VideoResult } from '@/lib/videoRender';
 import { canShareFile, isApple, isIOS, saveWays, type Route, type SaveWays } from '@/lib/videoSupport';
 import type { Timeline } from '@/lib/timeline';
 
-export interface VideoChoices { view: VideoView; orientation: VideoOrientation; style: FingerStyle; drums: boolean; countIn: boolean; loopOnly: boolean }
+export interface VideoChoices { trumpet?: boolean; view: VideoView; orientation: VideoOrientation; style: FingerStyle; drums: boolean; countIn: boolean; loopOnly: boolean }
 
 interface Props {
   title: string;
@@ -195,6 +195,9 @@ export default function VideoDialog({ title, instrumentName, bpm, tl: wholeTl, l
               </div>
               <FingerStylePicker value={c.style} onChange={(s) => set({ style: s })} label={slide ? 'Slide positions' : 'Fingerings'} slide={slide} testId="video-finger-style" />
               <div className="vdlg-checks">
+                {initial.trumpet !== undefined && <label className="chk wide">
+                  <input type="checkbox" checked={!!c.trumpet} onChange={(e) => set({ trumpet: e.target.checked })} /> Include animated trumpet
+                </label>}
                 {loop && (
                   <label className="chk wide">
                     <input type="checkbox" checked={c.loopOnly} onChange={(e) => set({ loopOnly: e.target.checked })} aria-label="Only the looped bars" /> Only the looped {loop.words}

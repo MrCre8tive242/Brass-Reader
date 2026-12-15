@@ -9,10 +9,10 @@ export function warningBar(warning: string): string | undefined {
   return label?.[1] ? 'Pickup' : label?.[2];
 }
 
-export function barsToReview(xml: string, part: number, labels: string[]): { label: string; measure: number }[] {
+export function barsToReview(xml: string, part: number, labels?: string[]): { label: string; measure: number }[] {
   const parts = partsOf(parseXml(xml));
   const bars = parts[part] ? kids(parts[part], 'measure') : [];
-  return readFlow(parts).labels.flatMap((label, i) => i < bars.length && labels.includes(label) ? [{ label, measure: i + 1 }] : []);
+  return readFlow(parts).labels.flatMap((label, i) => i < bars.length && (!labels || labels.includes(label)) ? [{ label, measure: i + 1 }] : []);
 }
 
 export function reviewBarXml(xml: string, part: number, measure: number): string {

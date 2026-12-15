@@ -65,6 +65,7 @@ ${OMR_EXAMPLE}
 
 - Work through the systems from top to bottom and each system from left to right. Find the clef, then count the sharps or flats of the key signature (it is printed again at the start of every system), then the time signature.
 - Pitch comes from the position of the note head. Treble clef: the lines from the bottom are E4 G4 B4 D5 F5, the spaces F4 A4 C5 E5; middle C (C4) sits on the first ledger line below the staff and A5 on the first ledger line above. Bass clef: lines G2 B2 D3 F3 A3, spaces A2 C3 E3 G3; middle C (C4) sits on the first ledger line above the staff and E2 on the first ledger line below. Count ledger lines one by one.
+- Before answering, trace every system again left to right against the image, even when the beat count is correct. Check the first and last pitches, each notehead against its own staff lines, ledger lines, dots, rests, ties across systems and both endings. Compare similar phrases independently, especially their final beats. Do not copy a previous bar from memory. Mark any remaining doubt with the numbered ? line.
 - Rhythm: after each bar, add up the values. They must equal the time signature. The only exceptions are a pickup bar and the bar that completes it (usually the last bar, or the bar before a repeat sign). If a bar does not add up, look again before moving on: the usual causes are a missed dot, a short rest, the number of beams or flags, or a tie.
 - Photographs are often tilted, curved, shadowed or creased. Follow the staff lines, not the edges of the picture.
 - Only the notes matter. Leave out lyrics, chord symbols, fingerings, dynamics, articulation marks, slurs, rehearsal letters and other text.
@@ -73,6 +74,7 @@ ${OMR_EXAMPLE}
 - If the picture is not sheet music, reply with ${NOT_MUSIC} and one short sentence saying what it shows.`;
 
 export interface OmrHints {
+  crossCheck?: boolean;
   /** What the player says the music is written for. */
   instrument?: InstrumentId;
   /** Name of the one part to read on a page with several staves. */
@@ -121,6 +123,7 @@ export function partLabel(index: number, count: number): string {
  */
 export function partPrompt(index: number, count: number, hints: OmrHints = {}): string {
   const lines: string[] = [];
+  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, and ties. Output the usual transcription only.');
   lines.push(`This image is part ${index} of ${count} of one piece, cut from the top of the music down at the gaps between lines of music. The other parts are read at the same time by someone else and the readings are joined afterwards, in order. Read only this image.`);
   lines.push('Bars continue from one part to the next, so the first bar of this part may be the middle of a phrase or a tie. Number the bars of this part from 1, in order.');
   lines.push('At the start of your reply write the clef, key and time as they are printed at the start of the first line in this image (clef: and key: always; time: only if a time signature is printed there). If a sign is not printed, leave that line out.');
@@ -144,6 +147,7 @@ export function userPrompt(pageCount: number, hints: OmrHints = {}): string {
     return `The image is a crop of one complete measure on one staff. Read only that measure as bar 1. Use headers clef: ${clef}, key: ${key}, time: ${beats}/${beatType}. These are the signatures in force for the crop. Include every note, printed accidental and rest. Do not invent music outside the crop or fill missing notes. If unsure, include a "? 1:" warning. Reply with the transcription only.`;
   }
   const lines: string[] = [];
+  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, and ties. Output the usual transcription only.');
   lines.push(pageCount > 1
     ? `These are ${pageCount} consecutive pages of one piece. Read all of them into one transcription with continuous bar numbers.`
     : 'Read this sheet music into the text format, exactly as printed.');

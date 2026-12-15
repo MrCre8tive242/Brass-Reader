@@ -64,6 +64,7 @@ function encode(d: Drawable, maxEdge: number, quality: number): string {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(d.source, 0, sy, d.w, sh, 0, 0, w, h);
   const url = canvas.toDataURL('image/jpeg', quality);
+  if (url === 'data:,') throw new OmrError('Your browser ran out of image memory. Try a smaller photo or a single page.', 'client');
   canvas.width = canvas.height = 0; // release the pixels straight away (phones have little canvas memory)
   return url;
 }
@@ -134,6 +135,7 @@ async function pdfJobs(file: Blob, rotate: number, room: number): Promise<{ page
   const dispose = () => task.destroy().catch(() => {});
   try {
     const doc = await task.promise;
+    if (doc.numPages > room) throw pageLimit();
     const pages: PdfJob[] = [];
     for (let i = 1; i <= Math.min(doc.numPages, room); i++) pages.push({ kind: 'pdf', page: (await doc.getPage(i)) as unknown as PdfJob['page'], rotate });
     return { pages, dispose };
@@ -179,6 +181,10 @@ export type Prepared =
 
 export interface FileInput { file: File; rotate?: number }
 
+function pageLimit() {
+  return new OmrError(`This scan exceeds ${MAX_PDF_PAGES} pages. Split the PDF or select fewer pages so none are skipped.`, 'too_large');
+}
+
 async function scanJobs(files: FileInput[]) {
   const jobs: (PageJob | PdfJob)[] = [];
   const close: (() => Promise<void>)[] = [];
@@ -186,7 +192,7 @@ async function scanJobs(files: FileInput[]) {
   try {
     for (const { file, rotate = 0 } of files) {
       const room = MAX_PDF_PAGES - jobs.length;
-      if (room <= 0) break;
+      if (room <= 0) throw pageLimit();
       if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
         const pdf = await pdfJobs(file, rotate, room);
         jobs.push(...pdf.pages);
@@ -310,7 +316,11 @@ export async function callOmr(
   }
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) setPasscode(''); // wrong or missing: ask again
+  if (res.status === 413) throw new OmrError('The upload is too large. Try one page at a time.', 'too_large');
   if (res.status === 504 || res.status === 408) throw new OmrError('The reader took too long. Try fewer pages at a time.', 'too_long');
   if (!res.ok) throw new OmrError(json.error || `Reader error (${res.status})`, json.code || 'error');
+  if (typeof json?.musicxml !== 'string' || !json.musicxml.trim()) {
+    throw new OmrError('The reader returned an empty score. Try one page or open a MusicXML file.', 'reader_failed');
+  }
   return json as OmrResponse;
 }
