@@ -17,7 +17,7 @@ interface Chart { kind: 'valves' | 'slide'; /** open harmonics, in the pitch the
 const TRUMPET_LIKE: Chart = { kind: 'valves', partials: [60, 67, 72, 76, 79, 84], low: 54, high: 84, written: true };
 // Bass-clef Bb instruments read CONCERT pitch (= what is written). Open harmonics of Bb: Bb2 F3 Bb3 D4 F4 Bb4.
 const BB_PARTIALS = [46, 53, 58, 62, 65, 70];
-const CHARTS: Record<InstrumentId, Chart> = {
+const CHARTS: Partial<Record<InstrumentId, Chart>> = {
   trumpet: TRUMPET_LIKE,
   mellophone: TRUMPET_LIKE,
   baritone: { kind: 'valves', partials: BB_PARTIALS, low: 40, high: 70, written: false }, // non-compensating 3-valve
@@ -47,6 +47,7 @@ const label = (kind: Chart['kind'], drop: number) => (kind === 'slide' ? String(
  */
 export function fingeringFor(inst: InstrumentId, soundingMidi: number): Fingering | null {
   const c = CHARTS[inst];
+  if (!c) return null;
   const pitch = c.written ? soundingMidi - INSTRUMENTS[inst].writtenToConcert : soundingMidi;
   if (!Number.isFinite(pitch) || pitch < c.low || pitch > c.high) return null;
   // every open harmonic at or above the note, at most 6 semitones away, can play it; the nearest is the usual way

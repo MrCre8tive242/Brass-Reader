@@ -12,6 +12,7 @@ export default function HornGuide({ instrument, notes, getQ }: { instrument: Hor
     const at = hornLine(notes);
     let disposed = false, frame = 0;
     let last: number | null | undefined;
+    setFailed(false);
     hornArt(instrument).then(art => {
       if (disposed) return;
       const update = () => {

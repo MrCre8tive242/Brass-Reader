@@ -176,7 +176,7 @@ export async function readMusicXmlFile(bytes: Uint8Array, filename: string): Pro
   return xml;
 }
 
-export interface DetectedSource { id: 'trumpet' | 'mellophone' | 'trombone'; reason: string }
+export interface DetectedSource { id: import('./instruments').InstrumentId; reason: string }
 
 /**
  * Guess which instrument a part is written for: a <transpose> element wins (Bb = -2 -> trumpet,
@@ -187,11 +187,18 @@ export function detectSourceInstrument(xml: string): DetectedSource {
     const doc = parseXml(xml);
     const part = partsOf(doc)[0];
     if (part) {
+      const name = doc.getElementsByTagName('part-name')[0]?.textContent ?? '';
+      const named = /alto sax/i.test(name) ? 'altoSax' : /tenor sax/i.test(name) ? 'tenorSax'
+        : /clarinet/i.test(name) && !/bass |alto |E[b♭]/i.test(name) ? 'clarinet'
+        : /sousaphone/i.test(name) ? 'sousaphone' : null;
+      if (named) return { id: named, reason: 'instrument named in the score' };
       for (const att of Array.from(part.getElementsByTagName('attributes')) as XEl[]) {
         const t = kid(att, 'transpose');
         if (t) {
           const c = (kidNum(t, 'chromatic') ?? 0) + 12 * (kidNum(t, 'octave-change') ?? 0);
           if (c === -2) return { id: 'trumpet', reason: 'Bb transposition marked in the file' };
+          if (c === -9) return { id: 'altoSax', reason: 'Eb transposition marked in the file' };
+          if (c === -14) return { id: 'tenorSax', reason: 'Bb tenor transposition marked in the file' };
           if (c === -7) return { id: 'mellophone', reason: 'F transposition marked in the file' };
         }
         const clef = kid(att, 'clef');

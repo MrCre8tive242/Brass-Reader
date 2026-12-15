@@ -1,4 +1,4 @@
-export type InstrumentId = 'trumpet' | 'mellophone' | 'baritone' | 'trombone' | 'sousaphone';
+export type InstrumentId = 'trumpet' | 'mellophone' | 'baritone' | 'trombone' | 'sousaphone' | 'altoSax' | 'tenorSax' | 'clarinet';
 export type ClefKind = 'treble' | 'bass';
 
 export interface Instrument {
@@ -46,7 +46,26 @@ export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
     writtenToConcert: 0, diatonic: 0, fifths: 0,
     program: 58, sample: 'tuba', writtenRange: [28, 65],
   },
+  altoSax: {
+    id: 'altoSax', name: 'Eb Alto Saxophone', clef: 'treble',
+    writtenToConcert: -9, diatonic: -5, fifths: -3,
+    program: 65, sample: 'alto_sax', writtenRange: [58, 89],
+  },
+  tenorSax: {
+    id: 'tenorSax', name: 'Bb Tenor Saxophone', clef: 'treble',
+    writtenToConcert: -14, diatonic: -8, fifths: -2,
+    program: 66, sample: 'tenor_sax', writtenRange: [58, 89],
+  },
+  clarinet: {
+    id: 'clarinet', name: 'Bb Clarinet', clef: 'treble',
+    writtenToConcert: -2, diatonic: -1, fifths: -2,
+    program: 71, sample: 'clarinet', writtenRange: [52, 84],
+  },
 };
+
+export function isWoodwind(id: InstrumentId) {
+  return id === 'altoSax' || id === 'tenorSax' || id === 'clarinet';
+}
 
 export const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as InstrumentId[];
 export const DEFAULT_SOURCE_INSTRUMENT: InstrumentId = 'trumpet';

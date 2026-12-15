@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ScoreView, { type ScoreViewHandle } from '@/components/ScoreView';
 import HornGuide from '@/components/HornGuide';
+import { isWoodwind } from '@/lib/instruments';
 import { hasHornGuide, hornWord } from '@/lib/hornGuide';
 import TwoBarView, { type TwoBarHandle } from '@/components/TwoBarView';
 import FingerStylePicker from '@/components/FingerStylePicker';
@@ -432,7 +433,7 @@ export default function ScorePage() {
   const changeRangeOn = (v: boolean) => { setRangeOn(v); lsSet('brass-reader:range', v ? '1' : '0'); };
   // valves / slide positions under my notes (looked up by what the instrument is playing)
   const fingerLabels = useMemo<NoteLabel[] | undefined>(() => {
-    if (!fingerings || fingerStyle === 'off' || !tlNow) return undefined;
+    if (isWoodwind(target) || !fingerings || fingerStyle === 'off' || !tlNow) return undefined;
     const out: NoteLabel[] = [];
     for (const e of tlNow.events) {
       if (e.part !== undefined && e.part !== myIdx) continue;
@@ -656,6 +657,7 @@ export default function ScorePage() {
   const many = parts.length > 1;
   // what each practice tool is doing right now: shown on its folded header and as a dot on its shortcut
   const drumsLive = !!groove && drums.on;
+  const reed = isWoodwind(target);
   const fingerWord = target === 'trombone' ? 'Slide' : 'Fingering';
   // fingerings are on screen: always in the 2-bar view (unless switched off), on the full sheet when asked for
   const fingerShown = fingerStyle !== 'off' && (viewMode !== 'full' || fingerings);
@@ -673,7 +675,7 @@ export default function ScorePage() {
     ...(hornId ? [{ id: 'horn', label: hornName, on: guided }] : []),
     { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
     { id: 'record', label: 'Record', on: recBusy }, { id: 'band', label: 'Band' },
-    { id: 'fingerings', label: fingerWord, on: fingerShown }, { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
+    ...(reed ? [] : [{ id: 'fingerings', label: fingerWord, on: fingerShown }]), { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
   ];
   const loopShown = normalizeLoop(loop, measureCount);
 
@@ -773,7 +775,7 @@ export default function ScorePage() {
                 <button type="button" onClick={() => changeZoom(ZOOM_STEP)} aria-label="Zoom in" disabled={zoom >= ZOOM_MAX}>A+</button>
               </div>
             )}
-            {viewMode !== 'full' && <FingerStylePicker value={fingerStyle} onChange={changeFingerStyle} label={fingerWord === 'Slide' ? 'Slide' : 'Fingerings'} slide={target === 'trombone'} />}
+            {!reed && viewMode !== 'full' && <FingerStylePicker value={fingerStyle} onChange={changeFingerStyle} label={fingerWord === 'Slide' ? 'Slide' : 'Fingerings'} slide={target === 'trombone'} />}
           </div>
         )}
         {guided && hornId && derived?.tl && <HornGuide instrument={hornId} notes={myNotes} getQ={hornQ} />}
@@ -787,7 +789,7 @@ export default function ScorePage() {
             loopQ={loopNorm ? loopQ(derived.tl, loopNorm) : null}
             loop={loopNorm}
             instrument={target}
-            style={fingerStyle}
+            style={reed ? 'off' : fingerStyle}
             myIdx={myIdx}
             flagged={flagged}
             marks={marks}
@@ -825,7 +827,7 @@ export default function ScorePage() {
       </main>
       <PracticeSheet open={practiceOpen} onClose={() => setPracticeOpen(false)} tabs={practiceTabs}>
         {hornId && <Section id="horn" title={`${hornName} guide`} status={guided ? 'On' : 'Off'} live={guided}>
-          <p className="muted small">Follow the moving valves and written notes above two bars of music. For chords, the guide shows the highest sounding note of your part.</p>
+          <p className="muted small">Follow the {reed ? 'six main keys and written notes. Extra keys, thumb and register keys are not shown.' : 'moving valves and written notes above two bars of music.'} For chords, the guide shows the highest sounding note of your part.</p>
           <button type="button" className="btn primary" aria-pressed={guided} onClick={() => {
             if (!guided) changeView('twobar');
             setShowHorn(!guided);
@@ -858,7 +860,7 @@ export default function ScorePage() {
             onMix={onMix} onMy={(i) => onPart(String(i))} onFull={onFull} onInstrument={onPartInstrument}
           />
         </Section>
-        <Section id="fingerings" title={INSTRUMENTS[target].id === 'trombone' ? 'Slide positions' : 'Fingerings'} status={fingerShown ? fingerStatus : undefined} live={fingerShown}>
+        {!reed && <Section id="fingerings" title={INSTRUMENTS[target].id === 'trombone' ? 'Slide positions' : 'Fingerings'} status={fingerShown ? fingerStatus : undefined} live={fingerShown}>
           <FingerStylePicker value={fingerStyle} onChange={changeFingerStyle} label="How they are written" slide={target === 'trombone'} testId="finger-style-practice" />
           <p className="muted small">One fingering style for all score views and videos.</p>
           <label className="chk wide">
@@ -870,7 +872,7 @@ export default function ScorePage() {
               : `Valves 1, 2, 3 (0 = open; a filled dot = valve pressed). The usual fingering is shown; on the full sheet, tap one for another way to play the note. ${target === 'trumpet' || target === 'mellophone' ? 'Looked up by the written pitch.' : 'Looked up by the concert pitch.'}`}
             {' '}A dash means the note is outside the chart.
           </p>
-        </Section>
+        </Section>}
         <Section id="range" title={rangeIssues.length ? `Range (${rangeIssues.length} out of range)` : 'Range'} status={rangeOn ? 'Shown' : undefined} live={rangeOn && rangeIssues.length > 0}>
           <label className="chk wide">
             <input type="checkbox" checked={rangeOn} onChange={(e) => changeRangeOn(e.target.checked)} aria-label="Highlight notes out of range" /> Highlight notes out of range
@@ -901,6 +903,7 @@ export default function ScorePage() {
         <VideoDialog
           title={score.title}
           instrumentName={INSTRUMENTS[target].name}
+          woodwind={reed}
           hornName={hornId ? hornName.toLowerCase() : undefined}
           bpm={bpm}
           tl={derived.tl}
@@ -908,7 +911,7 @@ export default function ScorePage() {
           slide={target === 'trombone'}
           hasDrums={!!groove}
           initial={{ horn: hornId ? guided : undefined, view: viewMode === 'full' ? 'full' : 'twobar', orientation: guided ? 'landscape' : 'portrait', style: fingerStyle, drums: drums.on, countIn: true, loopOnly: false }}
-          onChoose={(c) => changeFingerStyle(c.style)}
+          onChoose={(c) => { if (!reed) changeFingerStyle(c.style); }}
           onClose={() => setVideoOpen(false)}
           build={(c: VideoChoices): VideoJob => {
             // the whole tune, or just the practice loop as a small tune of its own (the groove starts with it)
@@ -916,7 +919,7 @@ export default function ScorePage() {
             const tl = part ?? derived.tl!;
             return {
               title: score.title, instrumentName: INSTRUMENTS[target].name, bpm, xml: derived.mineXml, tl, wholeTl: derived.tl!, myIdx, instrument: target,
-              horn: c.horn, view: c.view, orientation: c.orientation, style: c.style, countIn: c.countIn,
+              horn: c.horn, view: c.view, orientation: c.orientation, style: reed ? 'off' : c.style, countIn: c.countIn,
               audio: {
                 tl, bpm,
                 partInstruments: parts.map((p, i) => (i === myIdx ? target : p.instrument)),

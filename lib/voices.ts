@@ -1,3 +1,4 @@
+import { marchingBell, sousaphoneVoice } from './sousaphone';
 import { INSTRUMENTS, type InstrumentId } from './instruments';
 
 export interface Voice {
@@ -114,7 +115,7 @@ export async function createVoice(ctx: BaseAudioContext, dest: AudioNode, id: In
     }
     const now = { schedule: (event: unknown, cb: (e: unknown) => void) => { cb(event); return () => {}; }, stop: () => {} };
     const inst = Soundfont(ctx as AudioContext, {
-      instrument: INSTRUMENTS[id].sample, kit: 'MusyngKite', destination: dest,
+      instrument: INSTRUMENTS[id].sample, kit: 'MusyngKite', destination: id === 'sousaphone' ? marchingBell(ctx, dest) : dest,
       ...(storage ? { storage } : {}),
       ...(o.offline ? { scheduler: now as never } : {}),
       ...(o.notes ? { notesToLoad: { notes: o.notes } } : {}),
@@ -123,14 +124,15 @@ export async function createVoice(ctx: BaseAudioContext, dest: AudioNode, id: In
       inst.ready,
       new Promise((_, rej) => setTimeout(() => rej(new Error('soundfont load timeout')), LOAD_TIMEOUT_MS)),
     ]);
-    return {
-      voice: {
+    const sample: Voice = {
         start: ({ note, time, duration, velocity }) => { inst.start({ note, time, duration, velocity: Math.round(velocity * 127) }); },
         stop: () => inst.stop(),
-      },
+    };
+    return {
+      voice: id === 'sousaphone' ? sousaphoneVoice(ctx, dest, sample) : sample,
       engine: 'soundfont',
     };
   } catch {
-    return { voice: new SynthVoice(ctx, dest), engine: 'synth' };
+    return { voice: id === 'sousaphone' ? sousaphoneVoice(ctx, dest) : new SynthVoice(ctx, dest), engine: 'synth' };
   }
 }

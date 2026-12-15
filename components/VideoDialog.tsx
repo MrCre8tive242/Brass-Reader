@@ -15,6 +15,7 @@ interface Props {
   instrumentName: string;
   /** Lower-case name for the animated valve guide checkbox ("trumpet", "baritone"). */
   hornName?: string;
+  woodwind?: boolean;
   bpm: number;
   tl: Timeline;
   slide: boolean;
@@ -45,7 +46,7 @@ function routeLine(route: Route | null, seconds: number): { text: string; warn?:
   return { text: 'This browser cannot make a video file. Try Safari on an iPhone, or Chrome on Android or a computer.', warn: true };
 }
 
-export default function VideoDialog({ title, instrumentName, hornName, bpm, tl: wholeTl, loop, slide, hasDrums, initial, build, onChoose, onClose }: Props) {
+export default function VideoDialog({ title, instrumentName, hornName, woodwind, bpm, tl: wholeTl, loop, slide, hasDrums, initial, build, onChoose, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [c, setC] = useState<VideoChoices>(initial);
   const [phase, setPhase] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
@@ -195,7 +196,7 @@ export default function VideoDialog({ title, instrumentName, hornName, bpm, tl: 
                   <button type="button" role="radio" aria-checked={c.orientation === 'landscape'} className={c.orientation === 'landscape' ? 'on' : ''} onClick={() => set({ orientation: 'landscape' })}>Landscape 1920×1080</button>
                 </div>
               </div>
-              <FingerStylePicker value={c.style} onChange={(s) => set({ style: s })} label={slide ? 'Slide positions' : 'Fingerings'} slide={slide} testId="video-finger-style" />
+              {!woodwind && <FingerStylePicker value={c.style} onChange={(s) => set({ style: s })} label={slide ? 'Slide positions' : 'Fingerings'} slide={slide} testId="video-finger-style" />}
               <div className="vdlg-checks">
                 {initial.horn !== undefined && <label className="chk wide">
                   <input type="checkbox" checked={!!c.horn} onChange={(e) => set({ horn: e.target.checked })} /> Include animated {hornName ?? 'valves'}

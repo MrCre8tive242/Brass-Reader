@@ -28,7 +28,7 @@ it('names the written note and its valves on mellophone, baritone and sousaphone
   expect(hornCue('sousaphone', 80).label).toBe('OUT OF RANGE');
 });
 
-it('offers the valve guide to every valved instrument and not to the trombone', () => {
+it('offers the animated guide to brass and woodwinds except trombone', () => {
   expect(INSTRUMENT_IDS.filter(hasHornGuide)).toEqual([...HORN_GUIDE_IDS]);
   expect(hasHornGuide('trombone')).toBe(false);
   // every note in each instrument's comfortable range gets a fingering
@@ -75,4 +75,18 @@ it('reports missing bars without blaming every shifted bar', () => {
   const diff = compareScans(xml('1: D5:w\n2: R\n3: G4:w'),xml('1: D5:w\n2: G4:w'));
   expect(diff.flags.map(f => f.bar)).toEqual(['2']);
   expect(diff.warnings[0]).toContain('3 vs 2');
+});
+
+it('maps concert pitches to written woodwind notes and the six primary keys', () => {
+  for (const [id, d] of [['altoSax',53], ['tenorSax',48]] as const) {
+    expect(hornCue(id, d)).toMatchObject({ name: 'D', keys: '123456', label: 'MAIN KEYS' });
+    expect(hornCue(id, d + 12).keys).toBe('123456');
+    expect(hornCue(id, d + 5).keys).toBe('123');
+    expect(hornCue(id, d + 24).label).toBe('NOTE ONLY');
+  }
+  expect(hornCue('clarinet', 50).keys).toBe('123456');
+  expect(hornCue('clarinet', 64).keys).toBe('1');
+  expect(hornCue('clarinet', 65).keys).toBe('');
+  expect(hornCue('clarinet', 69)).toMatchObject({ name: 'B', keys: '123456' });
+  expect(hornCue('clarinet', null).label).toBe('REST');
 });

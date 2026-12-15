@@ -52,3 +52,21 @@ test('an independent scan flags pitch errors and unflagged bars can also be chec
   await page.getByLabel('Choose a bar to compare').selectOption('1');
   await expect(page.getByText('Original page',{exact:true})).toBeVisible();
 });
+
+test('woodwind practice and video use the selected key guide', async ({page}) => {
+  const xml = notationToMusicXml(parseNotation('time: 4/4\n1: D4:w\n2: R')).xml;
+  await seedScore(page,'wind','Keys',xml,'clarinet');
+  await page.goto('/score/wind');
+  await expect(page.getByTestId('score')).toHaveAttribute('data-busy','0',{timeout:30000});
+  await openPractice(page,'horn');
+  await page.getByRole('button',{name:'Show clarinet guide'}).click();
+  const guide = page.getByTestId('horn-guide');
+  await expect(guide).toHaveAttribute('aria-label','D · MAIN KEYS');
+  for (const id of ['altoSax','tenorSax']) {
+    await page.getByLabel('Play as').selectOption(id);
+    await expect(guide).toHaveAttribute('data-instrument',id);
+    await expect(guide).toHaveAttribute('aria-label',/MAIN KEYS/);
+  }
+  await page.getByTestId('download-video').click();
+  await expect(page.getByLabel('Include animated tenor sax')).toBeChecked();
+});

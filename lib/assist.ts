@@ -83,7 +83,7 @@ Actions (fill only the fields an action uses; every other field is null):
 - tempo: "bpm" between 30 and 300.
 - loop: practise bars "from" to "to" over and over. loop_off: stop looping.
 - metronome: "on" true or false.
-- instrument: show and play the part for "instrument" (trumpet, mellophone, baritone, trombone or sousaphone).
+- instrument: show and play the part for "instrument" (trumpet, mellophone, baritone, trombone, sousaphone, altoSax, tenorSax or clarinet).
 - view: "mode" full (whole sheet), twobar (two bars at a time, big) or scroll (one long line).
 "scope" for key, transpose and octave: "all" moves the whole band (every part), "mine" only the player's part. Default to "all" for key and transpose, and "mine" for octave, unless the player says otherwise ("just my part", "the whole band").
 
