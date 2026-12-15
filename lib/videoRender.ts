@@ -9,10 +9,11 @@ import { AudioRenderer, type AudioJob } from './videoAudio';
 import { VideoMux } from './videoMux';
 import { browserProbes, chooseRoute, realtimeRoute, routeWords, type Route } from './videoSupport';
 
-import { paintTrumpet, trumpetArt, trumpetLine } from './trumpetGuide';
+import { hasHornGuide, hornArt, hornLine, paintHorn, type HornArt } from './hornGuide';
 
 export interface VideoJob {
-  trumpet?: boolean;
+  /** Draw the animated valve guide above the music (instruments with a horn guide only). */
+  horn?: boolean;
   title: string;
   instrumentName: string;
   bpm: number;
@@ -147,8 +148,8 @@ export class FrameDrawer {
   readonly height: number;
   private headerH: number;
 
-  private hornNote?: ReturnType<typeof trumpetLine>;
-  constructor(private job: VideoJob, private horn?: HTMLImageElement[]) {
+  private hornNote?: ReturnType<typeof hornLine>;
+  constructor(private job: VideoJob, private horn?: HornArt) {
     const { width, height } = videoSize(job.orientation);
     this.width = width; this.height = height;
     this.canvas = document.createElement('canvas');
@@ -158,7 +159,7 @@ export class FrameDrawer {
     this.headerH = portrait ? 330 : 190;
     if (horn) {
       this.headerH += portrait ? 356 : 430;
-      this.hornNote = trumpetLine(job.tl.events.filter(e => e.part === undefined || e.part === job.myIdx));
+      this.hornNote = hornLine(job.tl.events.filter(e => e.part === undefined || e.part === job.myIdx));
     }
     const m = portrait ? 40 : 48;
     this.area = { x: m, y: this.headerH, w: width - 2 * m, h: height - this.headerH - (portrait ? 110 : 80) };
@@ -348,9 +349,9 @@ export class FrameDrawer {
       if (ofText) { ctx.fillStyle = MUTED; ctx.font = `700 ${Math.round(big * 0.46)}px ${FONT}`; ctx.fillText(ofText, x0 + barW, barY); }
     }
     ctx.textAlign = 'left';
-    if (this.horn && this.hornNote) {
+    if (this.horn && this.hornNote && hasHornGuide(this.job.instrument)) {
       const y = portrait ? 315 : 160;
-      paintTrumpet(ctx, this.horn, p.count || p.ended ? null : this.hornNote(p.q), this.area.x, y, this.area.w, this.headerH - y - 28);
+      paintHorn(ctx, this.job.instrument, this.horn, p.count || p.ended ? null : this.hornNote(p.q), this.area.x, y, this.area.w, this.headerH - y - 28);
     }
     // notation card
     const a = this.area;
@@ -476,7 +477,7 @@ export async function makeVideo(job: VideoJob, o: VideoOptions = {}): Promise<Vi
   check(o);
   if (route.kind === 'none') throw new Error('This browser cannot make a video file. Try Safari on an iPhone or Chrome on Android or a computer.');
   const audioJob: AudioJob = { ...job.audio, leadS: lead.seconds, clicks: lead.clicks };
-  const horn = job.trumpet && job.instrument === 'trumpet' ? await trumpetArt() : undefined;
+  const horn = job.horn && hasHornGuide(job.instrument) ? await hornArt(job.instrument) : undefined;
   const drawer = new FrameDrawer(job, horn);
   o.onCanvas?.(drawer.canvas);
   try {

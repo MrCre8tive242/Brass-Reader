@@ -1,15 +1,43 @@
 import { expect, it } from 'vitest';
-import { trumpetCue, trumpetLine } from '@/lib/trumpetGuide';
+import { HORN_GUIDE_IDS, hasHornGuide, hornCue, hornLine } from '@/lib/hornGuide';
 import { mergeCorrections, mergeStripReadings, parseNotation } from '@/lib/omrNotation';
 import { callOmr, prepareFiles } from '@/lib/omrClient';
+import { INSTRUMENT_IDS } from '@/lib/instruments';
 
 it('follows the high voice, sustained notes, rests and backward seeks', () => {
-  const at = trumpetLine([{ timeQ: 1, durQ: 3, midi: 68 }, { timeQ: 2, durQ: 1, midi: 72 }]);
+  const at = hornLine([{ timeQ: 1, durQ: 3, midi: 68 }, { timeQ: 2, durQ: 1, midi: 72 }]);
   expect([0,1,2,3,4,2].map(at)).toEqual([null,68,72,68,null,72]);
-  expect(trumpetCue(68)).toMatchObject({ name: 'B♭', valves:'1' });
-  expect(trumpetCue(76)).toMatchObject({ name: 'F♯', valves:'2' });
-  expect(trumpetCue(70).label).toBe('OPEN');
-  expect(trumpetCue(null).label).toBe('REST');
+  expect(hornCue('trumpet', 68)).toMatchObject({ name: 'B♭', valves:'1' });
+  expect(hornCue('trumpet', 76)).toMatchObject({ name: 'F♯', valves:'2' });
+  expect(hornCue('trumpet', 70).label).toBe('OPEN');
+  expect(hornCue('trumpet', null).label).toBe('REST');
+});
+
+it('names the written note and its valves on mellophone, baritone and sousaphone', () => {
+  // mellophone in F: written C5 sounds F4 (open), written A4 sounds D4 (1 + 2)
+  expect(hornCue('mellophone', 65)).toMatchObject({ name: 'C', label: 'OPEN' });
+  expect(hornCue('mellophone', 62)).toMatchObject({ name: 'A', label: '1 + 2' });
+  // bass-clef baritone reads concert pitch: Bb3 open, C4 first valve, E3 second valve
+  expect(hornCue('baritone', 58)).toMatchObject({ name: 'B♭', label: 'OPEN' });
+  expect(hornCue('baritone', 60)).toMatchObject({ name: 'C', label: '1' });
+  expect(hornCue('baritone', 52)).toMatchObject({ name: 'E', label: '2' });
+  // sousaphone: Bb1 open, G2 1 + 2, E1 all three, and notes past the top are flagged
+  expect(hornCue('sousaphone', 34)).toMatchObject({ name: 'B♭', label: 'OPEN' });
+  expect(hornCue('sousaphone', 43)).toMatchObject({ name: 'G', label: '1 + 2' });
+  expect(hornCue('sousaphone', 28)).toMatchObject({ name: 'E', label: '1 + 2 + 3' });
+  expect(hornCue('sousaphone', 80).label).toBe('OUT OF RANGE');
+});
+
+it('offers the valve guide to every valved instrument and not to the trombone', () => {
+  expect(INSTRUMENT_IDS.filter(hasHornGuide)).toEqual([...HORN_GUIDE_IDS]);
+  expect(hasHornGuide('trombone')).toBe(false);
+  // every note in each instrument's comfortable range gets a fingering
+  for (const id of HORN_GUIDE_IDS) {
+    for (const m of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      const label = hornCue(id, m + 48 + (id === 'sousaphone' ? -12 : id === 'baritone' ? -6 : 6)).label;
+      expect(label, `${id} ${m}`).not.toBe('OUT OF RANGE');
+    }
+  }
 });
 
 it('joins printed and local numbering and moves the warning with the correct note', () => {

@@ -8,11 +8,13 @@ import type { VideoJob, VideoResult } from '@/lib/videoRender';
 import { canShareFile, isApple, isIOS, saveWays, type Route, type SaveWays } from '@/lib/videoSupport';
 import type { Timeline } from '@/lib/timeline';
 
-export interface VideoChoices { trumpet?: boolean; view: VideoView; orientation: VideoOrientation; style: FingerStyle; drums: boolean; countIn: boolean; loopOnly: boolean }
+export interface VideoChoices { horn?: boolean; view: VideoView; orientation: VideoOrientation; style: FingerStyle; drums: boolean; countIn: boolean; loopOnly: boolean }
 
 interface Props {
   title: string;
   instrumentName: string;
+  /** Lower-case name for the animated valve guide checkbox ("trumpet", "baritone"). */
+  hornName?: string;
   bpm: number;
   tl: Timeline;
   slide: boolean;
@@ -43,7 +45,7 @@ function routeLine(route: Route | null, seconds: number): { text: string; warn?:
   return { text: 'This browser cannot make a video file. Try Safari on an iPhone, or Chrome on Android or a computer.', warn: true };
 }
 
-export default function VideoDialog({ title, instrumentName, bpm, tl: wholeTl, loop, slide, hasDrums, initial, build, onChoose, onClose }: Props) {
+export default function VideoDialog({ title, instrumentName, hornName, bpm, tl: wholeTl, loop, slide, hasDrums, initial, build, onChoose, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [c, setC] = useState<VideoChoices>(initial);
   const [phase, setPhase] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
@@ -195,8 +197,8 @@ export default function VideoDialog({ title, instrumentName, bpm, tl: wholeTl, l
               </div>
               <FingerStylePicker value={c.style} onChange={(s) => set({ style: s })} label={slide ? 'Slide positions' : 'Fingerings'} slide={slide} testId="video-finger-style" />
               <div className="vdlg-checks">
-                {initial.trumpet !== undefined && <label className="chk wide">
-                  <input type="checkbox" checked={!!c.trumpet} onChange={(e) => set({ trumpet: e.target.checked })} /> Include animated trumpet
+                {initial.horn !== undefined && <label className="chk wide">
+                  <input type="checkbox" checked={!!c.horn} onChange={(e) => set({ horn: e.target.checked })} /> Include animated {hornName ?? 'valves'}
                 </label>}
                 {loop && (
                   <label className="chk wide">
