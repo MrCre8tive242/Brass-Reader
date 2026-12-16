@@ -36,15 +36,31 @@ export function compareScans(first: string, second: string) {
     warnings.push('The scans found different numbers of parts. Check the instrument and scan one part at a time.');
     return { warnings, flags };
   }
-  const mismatch = a.labels.length !== b.labels.length || a.lines.some((l,i) => l.length !== b.lines[i].length);
-  if (mismatch) warnings.push(`The two scans disagree on bar counts (${a.lines.map(l => l.length).join('/')} vs ${b.lines.map(l => l.length).join('/')}). Check for missing or extra bars before saving.`);
+  const mismatch = a.labels.length !== b.labels.length || a.labels.some((label,i) => label !== b.labels[i]) || a.lines.some((l,i) => l.length !== b.lines[i].length);
+  if (mismatch) warnings.push(`The two scans disagree on bar numbering or counts (${a.lines.map(l => l.length).join('/')} vs ${b.lines.map(l => l.length).join('/')}). Check for missing or extra bars before saving.`);
   for (let i = 0; i < a.labels.length; i++) {
     const bar = a.labels[i];
     const different = a.lines.some((line, part) => line[i] !== b.lines[part][i]);
     const flow = JSON.stringify(a.flow[i]) !== JSON.stringify(b.flow[i]);
     if (!different && !flow && !(mismatch && i === a.labels.length - 1)) continue;
-    const text = mismatch ? 'Check the bar boundary and the following music.'
+    let text = mismatch ? 'Check the bar boundary and the following music.'
       : different ? 'The two scans disagree on the notes, rhythm or signatures.' : 'The scans disagree on repeats or endings.';
+    if (!mismatch && different) {
+      const part = a.lines.findIndex((line,p) => line[i] !== b.lines[p][i]);
+      const left = JSON.parse(a.lines[part][i])[3] as unknown[][];
+      const right = JSON.parse(b.lines[part][i])[3] as unknown[][];
+      const chordCount = (notes: unknown[][]) => notes.filter(n => n[2]).length;
+      if (chordCount(left) !== chordCount(right)) text = 'Check simultaneous notes. One reading has more notes on a shared beat.';
+      else if (left.length !== right.length) text = `The scans found ${left.length} vs ${right.length} notes and rests. Check for a missing note or rest.`;
+      else {
+        const j = left.findIndex((n,k) => JSON.stringify(n) !== JSON.stringify(right[k]));
+        if (j >= 0) {
+          const change = left[j][0] !== right[j][0] ? 'pitch or rest' : left[j][1] !== right[j][1] ? 'duration' : 'tie or grouping';
+          text = `Check the ${change} at symbol ${j+1}. The two readings differ.`;
+        } else text = 'Check the key, time signature or clef.';
+      }
+    }
+    if (flow && different) text += ' Check repeats and endings too.';
     flags.push({ bar, text });
     warnings.push((bar === 'Pickup' ? 'Pickup bar' : 'Bar ' + bar) + ': ' + text);
     if (mismatch) break;

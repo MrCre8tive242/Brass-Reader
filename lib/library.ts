@@ -1,4 +1,4 @@
-import { get, set, del, keys, getMany } from 'idb-keyval';
+import { get, set, update, del, keys, getMany } from 'idb-keyval';
 import type { InstrumentId } from './instruments';
 import type { LoopRange, Trainer } from './loop';
 import type { SongPart } from './song';
@@ -16,6 +16,8 @@ export interface SavedScore {
   sourceXml: string;
   sourceInstrument: InstrumentId;
   createdAt: number;
+  favorite?: boolean;
+  setlists?: string[];
   /** Optional: where the score came from, for the library list. */
   origin?: 'scan' | 'musicxml';
   /** True if `sourceInstrument` was auto-detected from the music (not picked by the user). */
@@ -82,8 +84,13 @@ export async function listScores(): Promise<SavedScore[]> {
  * still works until the page is closed, and the player is told once (see `onStorageProblem`).
  */
 export async function updateScore(id: string, patch: Partial<SavedScore>): Promise<void> {
+  const missing = new Error('Score no longer exists');
   try {
-    const cur = await getScore(id);
-    if (cur) await set(PREFIX + id, { ...cur, ...patch, id });
-  } catch (e) { reportStorageProblem(e, 'your settings for this score'); }
+    // Read and write inside one IndexedDB transaction. Concurrent changes
+    // (for example a corrected part and a cleared warning) must both persist.
+    await update<SavedScore>(PREFIX + id, cur => {
+      if (!cur) throw missing;
+      return { ...cur, ...patch, id };
+    });
+  } catch (e) { if (e !== missing) reportStorageProblem(e, 'your settings for this score'); }
 }

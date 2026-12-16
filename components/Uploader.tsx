@@ -23,6 +23,8 @@ interface Review {
   title: string;
   pageCount: number;
   checked?: boolean;
+  alternative?: string;
+  alternatives?: string[];
   /** Chosen part, or 'all'. */
   part: number | 'all';
 }
@@ -52,6 +54,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [checking, setChecking] = useState<{ label: string; measure: number } | null>(null);
+  const [history, setHistory] = useState<Review[]>([]);
   const [applied, setApplied] = useState<string | null>(null);
   const [caps, setCaps] = useState<{ audiveris: boolean; passcode: boolean } | null>(null);
   const [passcode, setPass] = useState('');
@@ -142,7 +145,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
   const remove = (key: string) => { setItems((c) => c.filter((x) => x.key !== key)); setReview(null); };
 
   async function read(engine: 'auto' | 'audiveris' = 'auto') {
-    setError(null); setReview(null); setApplied(null);
+    setError(null); setReview(null); setApplied(null); setHistory([]);
     if (caps?.passcode && !hasStored) {
       if (!passcode.trim()) { setError({ message: 'Enter the passcode first.', code: 'unauthorized' }); return; }
       setPasscode(passcode.trim()); setHasStored(true);
@@ -156,6 +159,8 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       const hints = { instrument: source === 'auto' ? undefined : source, part: partHint.trim() || undefined };
       const r = await callOmr({ images: p.images, tiles: p.tiles, hints }, engine);
       let checked = false;
+      let alternative: string | undefined;
+      let alternatives: string[] = [];
       if (doubleCheck && r.engine === 'claude') {
         setBusy('Reading again to compare pitches, rhythms and bar counts…');
         try {
@@ -163,6 +168,14 @@ export default function Uploader({ addTo }: { addTo?: string }) {
           const diff = compareScans(r.musicxml, second.musicxml);
           r.flags = [...(r.flags ?? []), ...diff.flags];
           r.warnings = [...new Set([...(r.warnings ?? []), ...diff.warnings])];
+          // Only propose a bar when both readings use the same written bar map.
+          const a = barsToReview(r.musicxml,0), b = barsToReview(second.musicxml,0);
+          if (summariseScore(r.musicxml).parts.length === 1 && summariseScore(second.musicxml).parts.length === 1 &&
+            a.length === b.length && a.every((bar,i) => bar.label === b[i].label)) {
+            alternative = second.musicxml;
+            alternatives = diff.flags.filter(f => !second.flags?.some(s => s.bar === f.bar) &&
+              !second.warnings?.some(w => warningBar(w) === f.bar)).map(f => f.bar);
+          }
           checked = true;
         } catch {
           r.warnings = [...(r.warnings ?? []), 'The second scan could not finish. Only the first reading is shown.'];
@@ -171,7 +184,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       const summary = summariseScore(r.musicxml);
       const t = summary.title === 'Untitled score' ? titleFromName(items[0].file.name) : summary.title;
       setChecking(null);
-      setReview({ checked, xml: r.musicxml, engine: r.engine, warnings: r.warnings ?? [], flags: r.flags ?? [], summary, title: t, part: 0, pageCount: p.tiles.length });
+      setReview({ checked, alternative, alternatives, xml: r.musicxml, engine: r.engine, warnings: r.warnings ?? [], flags: r.flags ?? [], summary, title: t, part: 0, pageCount: p.tiles.length });
       setBusy(null);
     } catch (e) {
       const err = e as OmrError;
@@ -357,7 +370,8 @@ export default function Uploader({ addTo }: { addTo?: string }) {
               <select className="sel" aria-label="Key signature" value={shown.fifths}
                 onChange={(e) => {
                   const xml = rekeyXml(review.xml, Number(e.target.value), review.part === 'all' ? undefined : review.part);
-                  setReview({ ...review, xml, summary: summariseScore(xml) });
+                  setHistory(h => [...h.slice(-9),review]);
+                  setReview({ ...review, alternative: undefined, xml, summary: summariseScore(xml) });
                 }}>
                 {Array.from({ length: 15 }, (_, i) => i - 7).map((f) => <option key={f} value={f}>{keyName(f)}</option>)}
               </select>
@@ -380,6 +394,10 @@ export default function Uploader({ addTo }: { addTo?: string }) {
           {review.part === 'all' && review.summary.parts.length > 1 && (review.warnings.length > 0 || review.flags.length > 0) && (
             <p className="muted small">Choose a part to compare its flagged bars with the original page.</p>
           )}
+          {flaggedBars.length > 0 && <div className="check-summary">
+            <strong>{flaggedBars.length} {flaggedBars.length === 1 ? 'bar needs' : 'bars need'} a closer look</strong>
+            <p className="small muted">Compare the notes with your page. Listen before saving a change.</p>
+          </div>}
           {flaggedBars.length > 0 && (
             <div className="row" aria-label="Compare flagged bars">
               {flaggedBars.map((bar) => (
@@ -399,13 +417,21 @@ export default function Uploader({ addTo }: { addTo?: string }) {
               </select>
             </label>
           )}
+          {!!history.length && <button type="button" className="btn ghost" onClick={() => {
+            setReview({ ...history[history.length-1], title: review.title, part: review.part });
+            setHistory(h => h.slice(0,-1));
+            setApplied('Previous reading restored.');
+          }}>Undo last review change</button>}
           {applied && <p className="okline" role="status">{applied}</p>}
           {checking && review.part !== 'all' && (
             <ScanBarReview key={checking.measure} xml={review.xml} measure={checking.measure} label={checking.label}
+              alternative={review.alternatives?.includes(checking.label) ? review.alternative : undefined}
+              reason={review.flags.filter(f => f.bar === checking.label).map(f => f.text).join(' ')}
               part={review.part} files={scanFiles} pageCount={review.pageCount}
               retry={review.engine === 'claude' ? retryBar : undefined}
               onClose={() => setChecking(null)}
               onKeep={() => {
+                setHistory(h => [...h.slice(-9),review]);
                 const single = review.summary.parts.length === 1;
                 setReview({
                   ...review,
@@ -416,6 +442,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
                 setChecking(null);
               }}
               onApply={(xml) => {
+                setHistory(h => [...h.slice(-9),review]);
                 const single = review.summary.parts.length === 1;
                 setReview({
                   ...review, xml, summary: summariseScore(xml),

@@ -6,24 +6,45 @@ export interface Voice {
   stop(): void;
 }
 
+const timbre: Record<InstrumentId, [OscillatorType, number, number]> = {
+  trumpet: ['sawtooth', 2100, .016], mellophone: ['sawtooth', 1280, .028],
+  baritone: ['sawtooth', 860, .03], trombone: ['sawtooth', 1490, .022],
+  clarinet: ['square', 1240, .024], altoSax: ['sawtooth', 1620, .035],
+  tenorSax: ['sawtooth', 1060, .04], sousaphone: ['sawtooth', 620, .04],
+};
+
+// The sample kit only includes French horn and trombone for these two voices.
+function outputFor(ctx: BaseAudioContext, dest: AudioNode, id: InstrumentId) {
+  if (id === 'sousaphone') return marchingBell(ctx, dest);
+  if (id !== 'baritone' && id !== 'mellophone') return dest;
+  const band = ctx.createBiquadFilter();
+  band.type = 'highshelf';
+  band.frequency.value = id === 'baritone' ? 900 : 1450;
+  band.gain.value = id === 'baritone' ? -4.5 : 2.8;
+  band.connect(dest);
+  return band;
+}
+
 /** Small oscillator synth used when the sample soundfont cannot be loaded. */
 export class SynthVoice implements Voice {
   private active = new Set<{ osc: OscillatorNode; gain: GainNode }>();
-  constructor(private ctx: BaseAudioContext, private out: AudioNode) {}
+  constructor(private ctx: BaseAudioContext, private out: AudioNode, private id: InstrumentId = 'trumpet') {}
   start({ note, time, duration, velocity }: { note: number; time: number; duration: number; velocity: number }) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
-    osc.type = 'sawtooth';
+    const [type, cutoff, attack] = timbre[this.id];
+    osc.type = type;
     osc.frequency.value = 440 * Math.pow(2, (note - 69) / 12);
     filter.type = 'lowpass';
-    filter.frequency.value = 1800;
+    filter.frequency.setValueAtTime(cutoff * 1.55, time);
+    filter.frequency.exponentialRampToValueAtTime(cutoff, time + .08);
     const peak = 0.18 * velocity;
     const end = time + Math.max(0.05, duration);
     gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(peak, time + 0.03);
-    gain.gain.setValueAtTime(peak * 0.8, Math.max(time + 0.03, end - 0.05));
+    gain.gain.linearRampToValueAtTime(peak, time + attack);
+    gain.gain.setValueAtTime(peak * 0.8, Math.max(time + attack, end - 0.05));
     gain.gain.linearRampToValueAtTime(0, end + 0.06);
     osc.connect(filter); filter.connect(gain); gain.connect(this.out);
     osc.start(time);
@@ -115,7 +136,7 @@ export async function createVoice(ctx: BaseAudioContext, dest: AudioNode, id: In
     }
     const now = { schedule: (event: unknown, cb: (e: unknown) => void) => { cb(event); return () => {}; }, stop: () => {} };
     const inst = Soundfont(ctx as AudioContext, {
-      instrument: INSTRUMENTS[id].sample, kit: 'MusyngKite', destination: id === 'sousaphone' ? marchingBell(ctx, dest) : dest,
+      instrument: INSTRUMENTS[id].sample, kit: 'MusyngKite', destination: outputFor(ctx, dest, id),
       ...(storage ? { storage } : {}),
       ...(o.offline ? { scheduler: now as never } : {}),
       ...(o.notes ? { notesToLoad: { notes: o.notes } } : {}),
@@ -133,6 +154,6 @@ export async function createVoice(ctx: BaseAudioContext, dest: AudioNode, id: In
       engine: 'soundfont',
     };
   } catch {
-    return { voice: id === 'sousaphone' ? sousaphoneVoice(ctx, dest) : new SynthVoice(ctx, dest), engine: 'synth' };
+    return { voice: id === 'sousaphone' ? sousaphoneVoice(ctx, dest) : new SynthVoice(ctx, dest, id), engine: 'synth' };
   }
 }

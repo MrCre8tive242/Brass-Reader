@@ -309,7 +309,7 @@ describe('runOmr with the text format', () => {
     const r = await runOmr({ images: [img] }, 'auto', d);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.flags).toEqual([{ bar: '1', text: 'third note may be E5 or F5.' }, { bar: 'Pickup', text: 'faint' }]);
+      expect(r.flags).toEqual([{ bar: '2', text: 'The scan could not read part of this bar.' }, { bar: '1', text: 'third note may be E5 or F5.' }, { bar: 'Pickup', text: 'faint' }]);
       expect(r.warnings).toEqual([
         'Bar 2 may be incomplete (part of it could not be read).',
         'Bar 1: the reader was not sure (third note may be E5 or F5).',

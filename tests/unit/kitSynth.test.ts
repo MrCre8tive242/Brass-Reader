@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderKit, tierOf, KIT_TAKES, TIER_VEL, type Tier } from '@/lib/kitSynth';
 import { KIT_INSTS, type KitInst } from '@/lib/groove';
 import { DrumBus, playKit, warmKit } from '@/lib/drums';
@@ -192,7 +192,8 @@ describe('playing the kit', () => {
   it('sounds are rendered once per context and warmed ahead of the first bar', async () => {
     const { ctx, made } = fakeCtx();
     warmKit(ctx, [{ inst: 'bass', vel: 1 }, { inst: 'bass', vel: 0.7 }, { inst: 'cowHi', vel: 0.7 }, { vel: 1 }]);
-    await new Promise((r) => setTimeout(r, 400));
+    // Wait for the asynchronous rendering batches on slower devices.
+    await vi.waitFor(() => expect(made.length).toBe(3 * KIT_TAKES), { timeout: 4000 });
     expect(made.length).toBe(3 * KIT_TAKES);
     for (let i = 0; i < 12; i++) playKit(ctx, ctx.destination, 'bass', i, 1);
     expect(made.length).toBe(3 * KIT_TAKES); // nothing new had to be made

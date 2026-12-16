@@ -6,6 +6,11 @@ let failSet: (key: string) => unknown = () => null;
 vi.mock('idb-keyval', () => ({
   get: async (k: string) => db.get(k),
   set: async (k: string, v: unknown) => { const err = failSet(k); if (err) throw err; db.set(k, v); },
+  update: async (k: string, fn: (v: unknown) => unknown) => {
+    const err = failSet(k);
+    if (err) throw err;
+    db.set(k, fn(db.get(k)));
+  },
   del: async (k: string) => { db.delete(k); },
   keys: async () => [...db.keys()],
   getMany: async (ks: string[]) => ks.map((k) => db.get(k)),

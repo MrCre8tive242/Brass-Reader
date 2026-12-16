@@ -135,9 +135,24 @@ function sax(tenor:boolean) {
   return '<g transform="translate(0 32) scale(1 .95)">'+s+'</g>';
 }
 export type Wind = 'altoSax' | 'tenorSax' | 'clarinet';
-export type Body = Exclude<keyof typeof valveX,'trumpet'> | Wind;
+// Fixed bell section, tuning bow, mouthpiece and chrome inner slide tubes.
+// The outer slide moves independently in the canvas, in the same coordinates.
+function trombone() {
+  return pipe('M451 287H174C29 287 29 175 174 175H318',32)
+    + bell(267,175,485,16,139)
+    + pipe('M130 375H818M370 468H818',19,'s')
+    + pipe('M413 285Q460 285 460 330V467',26)
+    + pipe('M379 376V468',20)
+    + pipe('M223 175V287',15,'s')
+    + [175,245].map(x=>box(x,155,13,40,'S')+box(x,267,13,40,'S')).join('')
+    + [375,468].map(y=>box(361,y-16,36,32)+box(435,y-17,49,34)).join('')
+    + form('M55 345L100 354L130 365H167V385H130L100 396L55 405Z','s')
+    + box(50,344,13,62,'S',5)+box(158,358,60,34,'G');
+}
+
+export type Body = 'trombone' | Exclude<keyof typeof valveX,'trumpet'> | Wind;
 export function instrumentSvg(id: Body) {
-  const body=id==='sousaphone'?sousa():id==='baritone'||id==='mellophone'?marching(id==='baritone'):
+  const body=id==='trombone'?trombone():id==='sousaphone'?sousa():id==='baritone'||id==='mellophone'?marching(id==='baritone'):
     id==='clarinet'?clarinet():sax(id==='tenorSax');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="2640" height="1160" viewBox="0 0 1320 580"><defs>${defs}</defs>${body}</svg>`;
 }

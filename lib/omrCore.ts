@@ -177,9 +177,11 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
     return { part: many ? part?.name || `part ${i.part + 1}` : undefined, label: i.label, raw: part?.bars[i.measure - 1]?.raw, what: sumProblem(i) };
   });
   const warnings = [...conv.warnings, ...rep.warnings];
+  const flags: OmrFlag[] = [];
   for (const part of r.score.parts) {
     part.bars.forEach((bar, i) => {
       if (i > 0 && Number(bar.label) !== Number(part.bars[i - 1].label) + 1) {
+        flags.push({ bar: bar.label, text: 'Check for missing or duplicate bars just before this bar.' });
         warnings.push(`Bar ${bar.label} follows bar ${part.bars[i - 1].label}. Check for skipped or duplicate bars.`);
       }
     });
@@ -188,9 +190,9 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
     if (!b.problems.length) return;
     const label = b.label === '0' ? 'Pickup' : b.label;
     problems.push({ part: many ? part.name || `part ${pi + 1}` : undefined, label: b.label, raw: b.raw, what: b.problems.join('; ') });
+    flags.push({ bar: label, text: 'The scan could not read part of this bar.' });
     warnings.push(`${label === 'Pickup' ? 'The pickup bar' : `Bar ${label}`} may be incomplete (part of it could not be read).`);
   }));
-  const flags: OmrFlag[] = [];
   for (const n of r.score.notes) {
     const label = n.bar === '0' ? 'Pickup' : n.bar;
     flags.push({ bar: label, text: n.text });
@@ -216,7 +218,7 @@ function notMusic(reason: string): ClaudeResult {
 
 /** Whether a request is read as separate strips at the same time (not when the player asked for one part of several instruments). */
 export function canReadInParallel(req: OmrRequest): boolean {
-  return req.images.length >= 2 && req.images.length <= PARALLEL_MAX && !req.hints?.part && !req.part;
+  return req.images.length >= 2 && req.images.length <= PARALLEL_MAX && !req.hints?.part && !req.hints?.crossCheck && !req.part;
 }
 
 /**

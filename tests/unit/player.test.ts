@@ -30,7 +30,7 @@ import { Player } from '@/lib/player';
 import type { Timeline } from '@/lib/timeline';
 
 function fakeCtx() {
-  const node = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} }, frequency: { value: 0 }, start() {}, stop() {}, type: '' });
+  const node = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} }, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {}, type: '' });
   return { currentTime: 0, state: 'running', destination: {}, resume: async () => {}, createGain: node, createOscillator: node, createBiquadFilter: node } as unknown as AudioContext & { currentTime: number };
 }
 
@@ -56,6 +56,19 @@ describe('Player restarts keep held notes sounding', () => {
     p.setTimeline(tl);
     return { ctx, p, starts, stops: () => stops };
   }
+
+  it('steps between attacks and previews every note of a chord together', () => {
+    const { p, starts } = setup();
+    p.previewNote(0,0);
+    expect(starts.map(n => n.note)).toEqual([60,64,67]);
+    p.previewNote(0,1);
+    expect(p.currentQ()).toBe(4);
+    expect(starts.at(-1)?.note).toBe(72);
+    p.previewNote(0,-1);
+    expect(p.currentQ()).toBe(0);
+    expect(p.isPlaying).toBe(false);
+    p.dispose();
+  });
 
   it('BPM change re-attacks the sounding chord with its remaining duration', async () => {
     const { ctx, p, starts } = setup();

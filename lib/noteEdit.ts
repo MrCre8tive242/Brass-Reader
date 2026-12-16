@@ -4,11 +4,12 @@
  */
 import { kid, kidNum, kidText, kids, parseXml, partsOf, serializeXml, type XEl } from './musicxml';
 
-export type NoteOp = 'up' | 'down' | 'flat' | 'natural' | 'sharp' | 'shorter' | 'longer';
+export type NoteOp = 'lowerOctave' | 'upperOctave' | 'up' | 'down' | 'flat' | 'natural' | 'sharp' | 'shorter' | 'longer';
 
 export interface BarNote {
   index: number;
   rest: boolean;
+  octave?: number;
   /** "Bb", "F#", "rest" */
   name: string;
   /** "quaver", "semiquaver"… (the names band players use) */
@@ -57,7 +58,7 @@ export function barNotes(xml: string, part: number, measure: number): BarNote[] 
     if (!pitch) return { index, rest: true, name: 'rest', length };
     const step = kidText(pitch, 'step') ?? '?';
     const alter = Math.round(kidNum(pitch, 'alter') ?? 0);
-    return { index, rest: false, name: step + (ACC_SIGN[String(alter)] ?? ''), length };
+    return { index, rest: false, octave: kidNum(pitch,'octave') ?? undefined, name: step + (ACC_SIGN[String(alter)] ?? ''), length };
   });
 }
 
@@ -99,7 +100,28 @@ export function editNote(xml: string, part: number, measure: number, index: numb
   const note = list[index];
   if (!note) throw new Error('That note is not in the bar.');
   const pitch = kid(note, 'pitch');
-  if (op === 'up' || op === 'down') {
+  if (op === 'lowerOctave' || op === 'upperOctave') {
+    if (!pitch) return xml;
+    const chord = chordOf(list, index);
+    const octave = (kidNum(pitch, 'octave') ?? 4) + (op === 'lowerOctave' ? -1 : 1);
+    if (octave < 0 || octave > 9) throw new Error('That octave is outside the supported range.');
+    if (chord.some(n => {
+      const p = kid(n, 'pitch');
+      return p && kidText(p,'step') === kidText(pitch,'step') && kidNum(p,'octave') === octave;
+    })) throw new Error('That octave is already in this chord.');
+    if (kid(note,'tie') || note.getElementsByTagName('tied').length) {
+      throw new Error('Check the tied notes together before adding another octave.');
+    }
+    const extra = note.cloneNode(true) as XEl;
+    extra.removeAttribute('id');
+    for (const el of kids(extra)) {
+      if (!['pitch','duration','voice','type','dot','accidental','time-modification','staff'].includes(el.nodeName)) extra.removeChild(el);
+    }
+    const extraPitch = kid(extra, 'pitch')!;
+    setText(extraPitch, 'octave', String(octave));
+    extra.insertBefore(doc.createElement('chord'),extraPitch);
+    m.insertBefore(extra,chord[chord.length-1].nextSibling);
+  } else if (op === 'up' || op === 'down') {
     if (!pitch) return xml;
     let s = STEPS.indexOf(kidText(pitch, 'step') ?? 'C');
     let oct = kidNum(pitch, 'octave') ?? 4;

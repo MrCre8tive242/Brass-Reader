@@ -39,3 +39,16 @@ describe('fixing a scanned bar by hand', () => {
     expect(editNote(XML, 0, 1, 3, 'up')).toBe(XML);
   });
 });
+
+import { buildTimeline } from '@/lib/timeline';
+it('adds a simultaneous octave without advancing the beat or copying a tie', () => {
+  const xml = notationToMusicXml(parseNotation('clef: bass\nkey: 3b\n1: A3:q G3:q F3:h')).xml;
+  const both = editNote(xml,0,1,0,'lowerOctave');
+  const tl = buildTimeline(both);
+  expect(tl.totalQ).toBe(4);
+  expect(tl.events.filter(e=>e.timeQ===0).map(e=>e.midi).sort()).toEqual([44,56]);
+  expect(()=>editNote(both,0,1,0,'lowerOctave')).toThrow(/already/);
+  expect(buildTimeline(editNote(xml,0,1,2,'upperOctave')).events.map(e=>e.midi)).toContain(65);
+  const tied = notationToMusicXml(parseNotation('1: G4:h~ G4:h')).xml;
+  expect(()=>editNote(tied,0,1,0,'lowerOctave')).toThrow(/tied/);
+});

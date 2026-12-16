@@ -302,6 +302,31 @@ export class Player {
     this.seekQ(firstQ(this.tl, measure));
   }
 
+  /** Audition a single onset, keeping a chord together and skipping rests. */
+  previewNote(part: number, direction: -1 | 0 | 1) {
+    if (!this.tl) return;
+    const q = this.currentQ();
+    const notes = this.tl.events.filter(e => (e.part ?? 0) === part);
+    const previous = notes.findLast(e => e.timeQ < q - 1e-6);
+    const next = notes.find(e => e.timeQ > q + 1e-6);
+    const chosen = direction < 0 ? previous ?? notes[0]
+      : direction > 0 ? next ?? notes.at(-1)
+      : notes.findLast(e => e.timeQ <= q + 1e-6 && e.timeQ + e.durQ > q) ?? next ?? previous;
+    if (!chosen) return;
+    this.pause();
+    this.stopSound();
+    this.seekQ(chosen.timeQ);
+    unlockAudio(this.ctx);
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => this.onBlocked());
+    const time = this.ctx.currentTime + .025;
+    for (const e of notes) {
+      if (Math.abs(e.timeQ - chosen.timeQ) > 1e-6) continue;
+      (this.partVoices[part] ?? this.voice)?.start({
+        note: e.midi, time, duration: Math.min(1.2,Math.max(.32,e.durQ*60/this.bpm)), velocity: .68,
+      });
+    }
+  }
+
   /** Move by played bars (follows repeats): -1 previous, +1 next. */
   stepBar(delta: number) {
     if (!this.tl) return;

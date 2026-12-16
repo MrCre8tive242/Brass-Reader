@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import Appearance from '@/components/Appearance';
 
 export const metadata: Metadata = {
   title: 'Brass Reader',
-  description: 'Scan sheet music, hear it, and play your part on any brass instrument.',
+  description: 'Scan sheet music, hear it, and play your part with brass and woodwind guides.',
 };
 
 export const viewport: Viewport = {
@@ -11,15 +12,15 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#102523' },
-    { media: '(prefers-color-scheme: light)', color: '#f6f7f3' },
+    { media: '(prefers-color-scheme: dark)', color: '#102333' },
+    { media: '(prefers-color-scheme: light)', color: '#f7f7f2' },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><Appearance />{children}</body>
     </html>
   );
 }

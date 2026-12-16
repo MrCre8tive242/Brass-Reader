@@ -319,6 +319,7 @@ test('home: empty state, saved scores with origin and age, delete asks first', a
   await seedScore(page, 'home2', 'Drop Me', fixture('scale.musicxml'));
   await page.reload();
   await expect(page.getByRole('link', { name: /Keep Me/ })).toContainText('today');
+  await page.getByRole("button", { name: "Organize Drop Me" }).click();
   await page.getByRole('button', { name: 'Delete Drop Me' }).click();
   await expect(page.getByRole('link', { name: /Drop Me/ })).toBeVisible(); // nothing deleted yet
   await page.getByRole('button', { name: 'Keep', exact: true }).click();

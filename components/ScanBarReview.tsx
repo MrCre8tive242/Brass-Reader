@@ -13,6 +13,8 @@ type Point = { x: number; y: number };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 interface Props {
+  alternative?: string;
+  reason?: string;
   xml: string;
   part: number;
   measure: number;
@@ -34,9 +36,11 @@ const FIXES: { op: NoteOp; label: string; aria: string }[] = [
   { op: 'sharp', label: '♯', aria: 'Make it sharp' },
   { op: 'shorter', label: 'Shorter', aria: 'Make it shorter' },
   { op: 'longer', label: 'Longer', aria: 'Make it longer' },
+  { op: 'lowerOctave', label: 'Add octave below', aria: 'Add octave below' },
+  { op: 'upperOctave', label: 'Add octave above', aria: 'Add octave above' },
 ];
 
-export default function ScanBarReview({ xml, part, measure, label, files, pageCount, retry, onApply, onClose, onKeep }: Props) {
+export default function ScanBarReview({ alternative, reason, xml, part, measure, label, files, pageCount, retry, onApply, onClose, onKeep }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const audio = useRef<Player | null>(null);
   const [page, setPage] = useState(0);
@@ -46,7 +50,15 @@ export default function ScanBarReview({ xml, part, measure, label, files, pageCo
   const [cursor, setCursor] = useState<Point>({ x: 0.1, y: 0.1 });
   const [crop, setCrop] = useState<PageCrop | null>(null);
   const [cropped, setCropped] = useState('');
-  const [proposal, setProposal] = useState('');
+  const second = useMemo(() => {
+    if (!alternative) return '';
+    try {
+      const candidate = reviewBarXml(alternative, part, measure);
+      const revised = replaceReviewedBar(xml, part, measure, candidate);
+      return reviewBarXml(revised,part,measure) !== reviewBarXml(xml,part,measure) ? revised : '';
+    } catch { return ''; } // unsafe meter, voice, signature or cross-bar tie
+  }, [alternative, xml, part, measure]);
+  const [proposal, setProposal] = useState(second);
   const [audition, setAudition] = useState<'current' | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -191,18 +203,20 @@ export default function ScanBarReview({ xml, part, measure, label, files, pageCo
           )}
         </section>}
         <section>
+          {reason && <p className="review-reason">{reason}</p>}
           <h4>Current reading</h4>
           <ScoreView xml={current} onSeekMeasure={() => {}} onError={setError} />
           <button type="button" className="btn ghost" onClick={() => hear('current', current)}>{audition === 'current' ? 'Stop preview' : 'Hear this bar'}</button>
+          {second && !proposal && <button type="button" className="btn" onClick={() => {setPicked(0);setProposal(second);}}>Compare second reading</button>}
           {handNotes.length > 0 && (
             <div className="note-fix" data-testid="note-fix">
               <h4>Fix it by hand</h4>
-              <p className="muted small">Tap the note that is wrong, then change it.</p>
+              <p className="muted small">{proposal === second && second ? 'Editing the independent reading. Undo to edit the first one.' : 'Tap the note that is wrong, then change it.'}</p>
               <div className="note-chips" role="group" aria-label="Notes in this bar">
                 {handNotes.map((n) => (
                   <button key={n.index} type="button" className={`btn sm${picked === n.index ? ' on' : ''}`} aria-pressed={picked === n.index}
                     onClick={() => setPicked(n.index)} data-testid="note-chip">
-                    {n.index + 1}. {n.name === 'rest' ? 'Rest' : n.name} <span className="muted small">{n.length}</span>
+                    {n.index + 1}. {n.name === 'rest' ? 'Rest' : n.name}{n.octave} <span className="muted small">{n.length}</span>
                   </button>
                 ))}
               </div>
@@ -216,7 +230,7 @@ export default function ScanBarReview({ xml, part, measure, label, files, pageCo
           )}
           {updated && (
             <>
-              <h4>{byHand ? 'With your changes' : 'New reading'}</h4>
+              <h4>{byHand ? 'With your changes' : proposal === second ? 'Independent reading' : 'New reading'}</h4>
               <ScoreView xml={updated} onSeekMeasure={() => {}} onError={setError} />
               <button type="button" className="btn ghost" onClick={() => hear('new', updated)}>{audition === 'new' ? 'Stop new preview' : 'Hear new reading'}</button>
             </>
@@ -229,12 +243,12 @@ export default function ScanBarReview({ xml, part, measure, label, files, pageCo
         {proposal ? (
           <>
             <button type="button" className="btn primary" onClick={() => onApply(proposal)}>{byHand ? 'Use my changes' : 'Use new reading'}</button>
-            <button type="button" className="btn ghost" onClick={() => { setProposal(''); setByHand(false); }}>Undo changes</button>
+            <button type="button" className="btn ghost" onClick={() => { setProposal(''); setByHand(false); setPicked(0); }}>Undo changes</button>
           </>
         ) : retry && context && label !== 'Pickup' && (
           <button type="button" className="btn primary" onClick={() => void tryReading()} disabled={busy || !cropped}>Retry this bar</button>
         )}
-        {onKeep && !proposal && <button type="button" className="btn" onClick={onKeep} data-testid="leave-as-is">Leave as is</button>}
+        {onKeep && (!proposal || proposal === second) && <button type="button" className="btn" onClick={onKeep} data-testid="leave-as-is">{proposal ? 'Keep first reading' : 'Leave as is'}</button>}
       </footer>
       {retry && context && cropped && !proposal && !busy && label !== 'Pickup' && <p className="muted small">Retrying sends the selected excerpt for one scan.</p>}
     </dialog>

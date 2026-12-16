@@ -7,7 +7,7 @@ import type { TimelineEvent } from './timeline';
 type Note = Pick<TimelineEvent, 'timeQ' | 'durQ' | 'midi'>;
 
 /** Instrument artwork available both during playback and in video export. */
-export const HORN_GUIDE_IDS = ['trumpet', 'mellophone', 'baritone', 'sousaphone', 'altoSax', 'tenorSax', 'clarinet'] as const;
+export const HORN_GUIDE_IDS = ['trumpet', 'mellophone', 'baritone', 'trombone', 'sousaphone', 'altoSax', 'tenorSax', 'clarinet'] as const;
 export type HornGuideId = typeof HORN_GUIDE_IDS[number];
 export function hasHornGuide(id: InstrumentId): id is HornGuideId {
   return (HORN_GUIDE_IDS as readonly string[]).includes(id);
@@ -61,6 +61,10 @@ export function hornCue(id: HornGuideId, midi: number | null) {
     const keys = mainKeys(id, written);
     return { name, valves: '', label: keys === undefined ? 'NOTE ONLY' : 'MAIN KEYS', keys };
   }
+  if (id === 'trombone') {
+    const slide = fingeringFor(id, midi)?.primary;
+    return { name, valves: '', slide, label: slide ? 'SLIDE ' + slide : 'OUT OF RANGE' };
+  }
   const valves = fingeringFor(id, midi)?.primary ?? '';
   return { name, valves, label: !valves ? 'OUT OF RANGE' : valves === '0' ? 'OPEN' : valves.replaceAll('-', ' + ') };
 }
@@ -97,7 +101,7 @@ async function load(src: string) {
 export async function hornArt(id: HornGuideId): Promise<HornArt> {
   const src = id === 'trumpet' ? '/practice-horn.png' :
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(instrumentSvg(id));
-  const [horn, button] = await Promise.all([load(src), isWind(id) ? undefined : load('/practice-button.png')]);
+  const [horn, button] = await Promise.all([load(src), isWind(id) || id === 'trombone' ? undefined : load('/practice-button.png')]);
   return { horn, button };
 }
 
@@ -141,6 +145,30 @@ export function paintHorn(ctx: CanvasRenderingContext2D, id: HornGuideId, art: H
   else ctx.drawImage(art.horn,0,0,1320,580);
   if (isWind(id)) {
     paintKeys(ctx,id,cue.keys ?? '');
+  } else if (id === 'trombone') {
+    const pos = Number(cue.slide) || 0;
+    // Longer intervals between positions towards the end of the slide.
+    const dx = 340 * (2 ** (Math.max(0,pos-1)/12)-1) / (Math.SQRT2-1);
+    ctx.save();
+    ctx.translate(dx,0);
+    ctx.lineCap='round';
+    for (const [w,color] of [[31,'#9c560d'],[25,'#ffdc75'],[16,'#904710'],[9,'#f1a933'],[4,'#fff8c6']] as const) {
+      ctx.beginPath();
+      ctx.moveTo(474,375); ctx.lineTo(795,375);
+      ctx.bezierCurveTo(859,375,859,468,795,468);
+      ctx.lineTo(474,468); ctx.moveTo(516,375); ctx.lineTo(516,468);
+      ctx.lineWidth=w; ctx.strokeStyle=color; ctx.stroke();
+      ctx.translate(0,-1.6);
+    }
+    ctx.restore();
+    ctx.font='bold 31px sans-serif';
+    for(let i=1;i<=7;i++) {
+      const x=516+340*(2**((i-1)/12)-1)/(Math.SQRT2-1);
+      ctx.fillStyle=i===pos?'#55ead4':'#304b61';
+      ctx.beginPath(); ctx.arc(x,531,22,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle=i===pos?'#102333':'#fff';
+      ctx.fillText(String(i),x,533);
+    }
   } else if (art.button) {
     const top = { trumpet:249, mellophone:221, baritone:246, sousaphone:219 }[id];
     const size = { trumpet:1, mellophone:.76, baritone:.89, sousaphone:1.48 }[id];

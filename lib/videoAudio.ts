@@ -167,7 +167,7 @@ export class AudioRenderer {
       if (v && v.engine === 'soundfont') { byId.set(id, v.voice); continue; }
       // the samples could not be loaded: this instrument is the simple synth for the whole video
       this.synthOnly.add(id);
-      byId.set(id, v?.voice ?? (id === 'sousaphone' ? sousaphoneVoice(ctx, master) : new SynthVoice(ctx, master)));
+      byId.set(id, v?.voice ?? (id === 'sousaphone' ? sousaphoneVoice(ctx, master) : new SynthVoice(ctx, master, id)));
     }
     if (byId.size > this.synthOnly.size || [...byId.keys()].some((id) => !this.synthOnly.has(id))) this.sampled = true;
     for (const n of notes) {

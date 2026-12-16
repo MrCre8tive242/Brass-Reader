@@ -6,6 +6,7 @@ import ScoreView, { type ScoreViewHandle } from '@/components/ScoreView';
 import HornGuide from '@/components/HornGuide';
 import { isWoodwind } from '@/lib/instruments';
 import { hasHornGuide, hornWord } from '@/lib/hornGuide';
+import Appearance from '@/components/Appearance';
 import TwoBarView, { type TwoBarHandle } from '@/components/TwoBarView';
 import FingerStylePicker from '@/components/FingerStylePicker';
 import VideoDialog, { type VideoChoices } from '@/components/VideoDialog';
@@ -79,6 +80,8 @@ export default function ScorePage() {
   const [loadTry, setLoadTry] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
+  const [mode, setMode] = useState<'Learn' | 'Play along' | 'Train' | 'Perform'>('Play along');
   const [showHorn, setShowHorn] = useState(false);
   const hornQ = useCallback(() => player.current?.currentQ() ?? 0, []);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -488,13 +491,23 @@ export default function ScorePage() {
       if (document.querySelector('[data-testid="groove-studio"]')) return;
       // Space presses a button, opens a summary, follows a link, toggles a step: only play when focus is not on one
       const onControl = !!t?.closest?.('button, summary, a, [role="button"], [role="checkbox"], [role="switch"], [role="slider"], [role="tab"], [role="menuitem"]');
+      if (mode === 'Perform' && !practiceOpen && !videoOpen && !document.querySelector('dialog[open]')) {
+        if (e.key === 'Escape') { setMode('Play along'); return; }
+        if (e.key === 'PageDown' || e.key === 'PageUp') {
+          e.preventDefault();
+          const height = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+          const room = window.innerHeight - height('.topbar') - height('.transport');
+          window.scrollBy({top:(e.key === 'PageDown' ? 1 : -1)*Math.max(60,room*.8)});
+          return;
+        }
+      }
       if (e.code === 'Space') { if (onControl) return; e.preventDefault(); playPause(); }
       else if (e.code === 'ArrowLeft') { e.preventDefault(); goBar(-1); }
       else if (e.code === 'ArrowRight') { e.preventDefault(); goBar(1); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [playPause, goBar]);
+  }, [playPause, goBar, mode, practiceOpen, videoOpen]);
 
   /** Save the band: the parts (when there are several or they were saved before), which one is mine, and what mine is written for. */
   const saveBand = useCallback((nextParts: SongPart[], my: number, isFull: boolean, extra: Partial<SavedScore> = {}) => {
@@ -615,6 +628,7 @@ export default function ScorePage() {
     return out.filter((c) => c.measure === null || !kept.has(c.measure));
   }, [repair, score, tlNow, myPart]);
   const flagged = useMemo(() => [...new Set(checks.map((c) => c.measure).filter((m): m is number => m !== null))], [checks]);
+  const [undoBar, setUndoBar] = useState<{ part: string; index: number; before: string; after: string; wasKept: boolean } | null>(null);
   const [fixing, setFixing] = useState<number | null>(null);
   /** "Leave as is" (or a fix was made): the bar stops being flagged for my part. */
   const keepBar = (measure: number) => {
@@ -625,6 +639,8 @@ export default function ScorePage() {
     void updateScore(id, { keptBars: kb });
   };
   const applyFix = (measure: number, xml: string) => {
+    if (myPart) setUndoBar({ part: myPart.id, index: measure, before: myPart.xml, after: xml,
+      wasKept: score?.keptBars?.[myPart.id]?.includes(measure) ?? false });
     const next = parts.map((p, i) => (i === myIdx ? { ...p, xml } : p));
     setParts(next);
     const patch: Partial<SavedScore> = { parts: next, myPart: myIdx, partIndex: full ? null : myIdx };
@@ -670,23 +686,53 @@ export default function ScorePage() {
   // in the order a rehearsal uses them
   const hornId = hasHornGuide(target) ? target : null;
   const hornName = hornId ? hornWord(hornId) : '';
-  const guided = !!hornId && showHorn;
+  const guided = !!hornId && showHorn && mode !== 'Perform';
+  function noteStep(direction: -1 | 0 | 1) {
+    const p = player.current;
+    if (!p) return;
+    p.previewNote(myIdx, direction);
+    savePosition(p.measure);
+    leaveLoopIfOutside(p.measure);
+  }
+  function switchMode(next: typeof mode) {
+    if (next === 'Perform' && loopNow) {
+      say('Exit your practice loop first to play through the full piece.');
+      return;
+    }
+    setMode(next);
+    setDetails(false);
+    if (next === 'Learn') { setShowHorn(true); changeView('twobar'); }
+    if (next === 'Perform') {
+      setViewMode('full');
+      window.scrollTo(0,0);
+    }
+    if (next === 'Play along' && mode === 'Learn') setShowHorn(false);
+  }
   const practiceTabs = [
     ...(hornId ? [{ id: 'horn', label: hornName, on: guided }] : []),
-    { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
+    { id: 'edit', label: 'Edit bar' }, { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
     { id: 'record', label: 'Record', on: recBusy }, { id: 'band', label: 'Band' },
     ...(reed ? [] : [{ id: 'fingerings', label: fingerWord, on: fingerShown }]), { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
   ];
   const loopShown = normalizeLoop(loop, measureCount);
 
   return (
-    <div className="player-page">
+    <div className={mode === "Perform" ? "player-page concert" : mode === "Learn" ? "player-page learning" + (details ? " expanded" : "") : "player-page"}>
       <header className="topbar">
         <Link href="/" className="back" aria-label="Back to library"><BackIcon /></Link>
         <h1 className="title">{score.title}</h1>
+        {mode === 'Perform' && <button className="btn sm" onClick={()=>switchMode('Play along')}>Exit</button>}
         <button type="button" className="practice-btn" aria-expanded={practiceOpen} aria-controls="practice-sheet" aria-haspopup="dialog" onClick={() => setPracticeOpen((o) => !o)}><LoopIcon size={22} /><span>Practice</span></button>
       </header>
       <main className="page">
+        {tlNow && <div className="mode-choice" role="group" aria-label="Practice mode">
+          {(['Learn','Play along','Train','Perform'] as const).map(m =>
+            <button type="button" key={m} aria-pressed={mode === m} onClick={() => switchMode(m)}>{m}</button>)}
+        </div>}
+        {mode === 'Learn' && <div className="learn-heading">
+          <span>{hornName} {target === 'trombone' ? 'slide' : reed ? 'keys' : 'valves'}</span>
+          <button className="btn sm" type="button" aria-expanded={details} onClick={()=>setDetails(d=>!d)}>{details ? 'Done' : 'Instrument & view'}</button>
+        </div>}
         <div className="score-setup">
           <InstrumentPicker source={source} target={target} onSource={onSource} onTarget={onTarget} hint={sourceHint} />
           {many && (
@@ -701,7 +747,7 @@ export default function ScorePage() {
           <div className="statusrow">
             <p className={`pill ${engine}`} data-testid="engine-status" role="status">
               {engine === 'loading' && <><span className="spinner sm" aria-hidden /> Loading {INSTRUMENTS[target].name} sound…</>}
-              {engine === 'soundfont' && <>Sound: {INSTRUMENTS[target].name} samples</>}
+              {engine === 'soundfont' && <>Sound: {INSTRUMENTS[target].name} {['mellophone','baritone','sousaphone'].includes(target) ? '· modeled from ' + INSTRUMENTS[target].sample.replace('_',' ') : 'samples'}</>}
               {engine !== 'loading' && engine !== 'soundfont' && <>Sound: simple synth (samples unavailable offline)</>}
             </p>
             {many && (
@@ -778,7 +824,18 @@ export default function ScorePage() {
             {!reed && viewMode !== 'full' && <FingerStylePicker value={fingerStyle} onChange={changeFingerStyle} label={fingerWord === 'Slide' ? 'Slide' : 'Fingerings'} slide={target === 'trombone'} />}
           </div>
         )}
+        {mode === 'Train' && !practiceOpen && tlNow && <div className="coach">
+          <strong>Speed trainer</strong>
+          <p className="small muted">Choose bars and increase the tempo every few passes. Press Play to start.</p>
+          <LoopPanel measureCount={measureCount} loop={loopNow} draft={loopDraft} trainer={trainer} onDraft={setLoopDraft} onLoop={changeLoop} onTrainer={changeTrainer} />
+        </div>}
         {guided && hornId && derived?.tl && <HornGuide instrument={hornId} notes={myNotes} getQ={hornQ} />}
+        {mode === 'Learn' && <div className="note-step">
+          <button type="button" disabled={!myNotes.length || recBusy || pitchOn} onClick={() => noteStep(-1)}>Previous note</button>
+          <button type="button" disabled={!myNotes.length || recBusy || pitchOn} onClick={() => noteStep(0)}>Hear note</button>
+          <button type="button" disabled={!myNotes.length || recBusy || pitchOn} onClick={() => noteStep(1)}>Next note</button>
+        </div>}
+        {mode === 'Learn' && (pitchOn || recBusy) && <p className="small">Stop recording or pitch check to step through notes.</p>}
         {derived && !derived.err && viewMode !== 'full' && derived.tl && (
           <TwoBarView
             key={viewMode}
@@ -804,10 +861,10 @@ export default function ScorePage() {
           <ScoreView
             ref={view}
             xml={derived.xml}
-            zoom={zoom}
+            zoom={mode === 'Perform' ? Math.max(zoom,1.15) : zoom}
             flagged={flagged}
             marks={marks}
-            labels={fingerLabels}
+            labels={mode === 'Perform' ? undefined : fingerLabels}
             labelStyle={fingerStyle}
             slide={target === 'trombone'}
             loop={normalizeLoop(loop, measureCount)}
@@ -827,13 +884,34 @@ export default function ScorePage() {
       </main>
       <PracticeSheet open={practiceOpen} onClose={() => setPracticeOpen(false)} tabs={practiceTabs}>
         {hornId && <Section id="horn" title={`${hornName} guide`} status={guided ? 'On' : 'Off'} live={guided}>
-          <p className="muted small">Follow the {reed ? 'six main keys and written notes. Extra keys, thumb and register keys are not shown.' : 'moving valves and written notes above two bars of music.'} For chords, the guide shows the highest sounding note of your part.</p>
+          <Appearance control />
+          <p className="muted small">Follow the {reed ? 'six main keys and written notes. Extra keys, thumb and register keys are not shown.' : target === 'trombone' ? 'slide through positions 1–7.' : 'moving valves and written notes above two bars of music.'} For chords, the guide shows the highest sounding note of your part.</p>
           <button type="button" className="btn primary" aria-pressed={guided} onClick={() => {
             if (!guided) changeView('twobar');
+            if (mode === 'Perform') setMode('Play along');
             setShowHorn(!guided);
             setPracticeOpen(false);
           }}>{guided ? `Hide ${hornName.toLowerCase()} guide` : `Show ${hornName.toLowerCase()} guide`}</button>
         </Section>}
+        <Section id="edit" title="Edit bar" status={tlNow?.barLabels[measure-1]}>
+          <p className="small muted">Change the original written notes for {INSTRUMENTS[source].name}. The preview uses written pitch.</p>
+          <button className="btn" disabled={!partXml || recBusy} onClick={() => {
+            player.current?.pause();
+            setPracticeOpen(false);
+            setFixing(measure);
+          }}>Edit bar {tlNow?.barLabels[measure-1] ?? measure}</button>
+          {undoBar && undoBar.part === myPart?.id && myPart.xml === undoBar.after &&
+            <button className="btn ghost" onClick={() => {
+              player.current?.pause();
+              const next = parts.map((p,i) => i === myIdx ? {...p, xml:undoBar.before} : p);
+              const keptBars = { ...score.keptBars };
+              if (!undoBar.wasKept) keptBars[myPart.id] = (keptBars[myPart.id] ?? []).filter(n=>n!==undoBar.index);
+              setParts(next);
+              saveBand(next,myIdx,full,{parts:next,keptBars});
+              setUndoBar(null);
+              say('Previous notes restored.');
+            }}>Undo last bar edit</button>}
+        </Section>
         <Section id="ask" title="Ask" status="Type what you want done" open>
           <AssistBox context={assistContext} onActions={runAssist} canUndo={canUndo} onUndo={undoAssist} />
         </Section>
