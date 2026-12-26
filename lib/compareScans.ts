@@ -1,4 +1,6 @@
 import { kid, kids, kidNum, kidText, parseXml, partsOf, pitchToMidi } from './musicxml';
+import type { OmrFlag } from './omrClient';
+import { warningBar } from './scanReview';
 import { readFlow } from './timeline';
 
 function signature(xml: string) {
@@ -26,6 +28,22 @@ function signature(xml: string) {
   return { labels, lines, flow };
 }
 
+/**
+ * Bars where two separate scans read exactly the same music: the first reader's own doubt about them is settled,
+ * unless the second one doubts the same bar. Failed checks (beats, unreadable parts) always stay.
+ */
+export function settleDoubts<T extends { flags?: OmrFlag[]; warnings: string[] }>(first: T, second: { flags?: OmrFlag[] }, diff: { flags: OmrFlag[]; comparable: boolean }): T {
+  if (!diff.comparable) return first;
+  const open = new Set([...diff.flags, ...(second.flags ?? [])].map((f) => f.bar));
+  const settled = (f: OmrFlag) => !!f.doubt && !!f.bar && !open.has(f.bar);
+  const bars = new Set((first.flags ?? []).filter(settled).map((f) => f.bar));
+  return {
+    ...first,
+    flags: first.flags?.filter((f) => !settled(f)),
+    warnings: first.warnings.filter((w) => !(w.includes(': the reader was not sure') && bars.has(warningBar(w) ?? ''))),
+  };
+}
+
 // Compare written bars before expanding repeats. A missing bar shifts every later
 // position, so report the count and first divergence instead of blaming the tail.
 export function compareScans(first: string, second: string) {
@@ -34,7 +52,7 @@ export function compareScans(first: string, second: string) {
   const flags: { bar: string; text: string }[] = [];
   if (a.lines.length !== b.lines.length) {
     warnings.push('The scans found different numbers of parts. Check the instrument and scan one part at a time.');
-    return { warnings, flags };
+    return { warnings, flags, comparable: false };
   }
   const mismatch = a.labels.length !== b.labels.length || a.labels.some((label,i) => label !== b.labels[i]) || a.lines.some((l,i) => l.length !== b.lines[i].length);
   if (mismatch) warnings.push(`The two scans disagree on bar numbering or counts (${a.lines.map(l => l.length).join('/')} vs ${b.lines.map(l => l.length).join('/')}). Check for missing or extra bars before saving.`);
@@ -67,5 +85,5 @@ export function compareScans(first: string, second: string) {
     warnings.push((bar === 'Pickup' ? 'Pickup bar' : 'Bar ' + bar) + ': ' + text);
     if (mismatch) break;
   }
-  return { flags, warnings };
+  return { flags, warnings, comparable: !mismatch };
 }

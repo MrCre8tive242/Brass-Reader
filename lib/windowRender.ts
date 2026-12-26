@@ -1,3 +1,4 @@
+import { withBeams } from './beams';
 import { buildWindowXml } from './barWindow';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -76,7 +77,7 @@ export interface DrawOptions {
  */
 export async function drawWindow(osmd: Osmd, xml: string, bars: number[], o: DrawOptions): Promise<WindowLayout> {
   const w = buildWindowXml(xml, bars);
-  osmd.setOptions({ autoBeam: !w.xml.includes('<beam') });
+  osmd.setOptions({ autoBeam: false });
   const r = osmd.EngravingRules;
   r.RenderTimeSignatures = w.showTime;
   // OSMD's page margins are wide (5 units each side): the bars use the room instead; the top margin holds the bar name
@@ -85,7 +86,7 @@ export async function drawWindow(osmd: Osmd, xml: string, bars: number[], o: Dra
   r.MinimumDistanceBetweenSystems = o.stack ? o.below + 2 : 4;
   const host = osmd.container as HTMLElement;
   host.style.width = `${o.width}px`;
-  await osmd.load(w.xml);
+  await osmd.load(withBeams(w.xml));
   const pad = o.pad ?? 2;
   // pass 1: every bar on a line of its own at zoom 1, to learn how wide the widest bar is by itself
   r.RenderSingleHorizontalStaffline = !o.stack;

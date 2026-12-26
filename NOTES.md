@@ -49,6 +49,8 @@ Open only the section you need. Where things stand and what is next: `HANDOFF.md
 - **Home screen:** `app/manifest.ts` + icons. On an iPhone the installed app has its own storage: use the backup to move songs.
 - **Library backup:** "Back up your music" on the home page (`lib/backup.ts`, `components/LibraryBackup.tsx`). Songs only, not recordings. Restoring never overwrites a song.
 - Checked with a stand-in reader on made-up pages (2 tunes, tilted / soft photos): every note, tie and slur right. That test is easy: old and new were both perfect on the notes. **Not yet tried on the live reader or a real page.**
+- **First real page (trumpet part of "Juicy Suzzi", 26 Dec):** bar 18 was read right but still flagged. The reader's own remarks (`? 18: ...`) went straight to the player. Now such a bar gets the second look too (`doubts` in `lib/omrCore.ts`, one part only, at most two calls as before) and the flag goes when the notes stay the same; with Double-check on, two scans that agree also settle it (`settleDoubts` in `lib/compareScans.ts`).
+- **Beams** are written in when a score is drawn (`withBeams` in `lib/beams.ts`), never saved: by the beat, and four plain quavers in half a 4/4 bar under one beam.
 - Before selling: accounts and payments, a hard limit on scan costs, privacy policy and terms, a private repo, sample licence and self-hosting, error monitoring.
 
 ### Percussion (Dec 2026)
@@ -78,12 +80,12 @@ Open only the section you need. Where things stand and what is next: `HANDOFF.md
 - `lib/hornGuide.ts` paints them on the score page and in videos: pressed valves come from the `-down` picture, the trombone's slide is its own picture. The trombone's slide travel is drawn a little shorter than life so that seventh position fits.
 
 ## Tests
-- `npm test`: vitest, 597 tests.
-- `npm run e2e -- --trace off`: Playwright, 174 tests. Run the sound tests (mic-light, pitch*, tuner*, record, drums-play, loop-feedback, groove-line) apart from the rest: load makes them miss notes. Running against `next start -p 3100` is much faster than `next dev`. Chromium is preinstalled; never run `playwright install`.
+- `npm test`: vitest, 605 tests.
+- `npm run e2e -- --trace off`: Playwright, 175 tests. Run the sound tests (mic-light, pitch*, tuner*, record, drums-play, loop-feedback, groove-line) apart from the rest: load makes them miss notes. Running against `next start -p 3100` is much faster than `next dev`. Chromium is preinstalled; never run `playwright install`.
 - `npm run build`
 
 ## Waiting on the user (untested here)
-- Re-scan "Juicy Suzzi" (a dense bass-clef baritone page) with the new strip reading. Before: 70 s and 8 "not sure" bars, mostly chords, plus bars 24–25 hidden by a "101%" zoom bubble in the screenshot.
+- Re-scan "Juicy Suzzi": the trumpet page (is bar 18 still flagged? which other bars are?) and the baritone page (a dense bass-clef page) with the new strip reading. Before: 70 s and 8 "not sure" bars, mostly chords, plus bars 24–25 hidden by a "101%" zoom bubble in the screenshot.
 - On a real iPhone: video saves to Photos/WhatsApp; the smooth line and the side-by-side 2-bar view on a phone.
 - Real drummers, how the synth kit sounds, pitch check with real horns, and alternate fingerings (needs a teacher).
 

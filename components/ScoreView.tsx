@@ -1,4 +1,5 @@
 'use client';
+import { withBeams } from '@/lib/beams';
 import { glideX } from '@/lib/glide';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { noteKey } from '@/lib/timeline';
@@ -280,9 +281,10 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({ xml, z
       const w = wrap.current?.clientWidth ?? 360;
       osmd.zoom = (w < 520 ? 0.62 : w < 900 ? 0.8 : 1) * zoomRef.current;
       if (loadXml) {
-        // readings come without beams: let the engraver group eighths and sixteenths by beat
-        osmd.setOptions({ autoBeam: !xml.includes('<beam') });
-        await osmd.load(xml);
+        // readings come without beams: write them in the way printed music groups them.
+        // Without a title the engraver would print "Untitled Score" (a single bar in the fix window has none).
+        osmd.setOptions({ autoBeam: false, drawTitle: /<(work-title|movement-title|credit)\b/.test(xml) });
+        await osmd.load(withBeams(xml));
       }
       if (cancelled) return;
       osmd.render();

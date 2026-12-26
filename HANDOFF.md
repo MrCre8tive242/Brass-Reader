@@ -7,7 +7,8 @@ Get Brass Reader (https://brass-reader.vercel.app) ready to sell in the new year
 - Full launch review: ties and slurs are told apart, tilted and blurry photos handled, better phone layout, library backup.
 - "Drums" is now "Percussion", with a new built-in beat, **Junkanoo Percussion**.
 - All eight instruments rebuilt as real 3D pictures (Blender), with moving valves, slide and keys, on the score page and in videos.
-- Last check: 597 unit and 174 browser tests pass.
+- First real page checked ("Juicy Suzzi", trumpet): bar 18 was read right but wrongly flagged. Fixed: the reader checks its own doubts, and beams are grouped as printed.
+- Last check: 605 unit and 175 browser tests pass.
 
 ## Decisions made (don't revisit)
 - The beat is called **Junkanoo Percussion**, never the score's name.
@@ -20,10 +21,10 @@ Get Brass Reader (https://brass-reader.vercel.app) ready to sell in the new year
 - `NOTES.md` has the details: deploy steps, tests, how each part works, how to redraw an instrument. Read only the section you need.
 - Instruments: `art/*.py`, `lib/hornGuide.ts`, `lib/hornArtData.ts`, `public/horns/`.
 - Built without a full photo to follow: trumpet, trombone, clarinet. Sax and clarinet keys are simplified.
-- **Not proven yet:** note reading on the live reader with a real page.
+- **Not proven yet:** the live reader on a whole real page (only bar 18 was seen), and the new check of its own doubts.
 
 ## Waiting on the user
-- Scan "Juicy Suzzi" with **Double-check notes** on, and say which bars are wrong.
+- Scan "Juicy Suzzi" again with **Double-check notes** on, and say which bars are still flagged or wrong.
 - Look at each new instrument; a side photo of their own horn would help.
 - Listen to Junkanoo Percussion on their phone. Should the bass drum strike both tied notes? (Now it strikes once.)
 - Ask "Sama" (the name on the score) for permission to use that beat before selling.

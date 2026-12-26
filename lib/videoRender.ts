@@ -1,3 +1,4 @@
+import { withBeams } from './beams';
 import { windowOverlay, type Overlay, type NoteLookup } from './windowOverlay';
 import { drawWindow, makeWindowOsmd, measureLayout, type Box, type Osmd, type WindowLayout } from './windowRender';
 import { noteKey, offsetInBar, slotAt, type Timeline } from './timeline';
@@ -263,9 +264,9 @@ export class FrameDrawer {
       // the number of the first bar of every line, so a player can find the place
       r.RenderMeasureNumbers = true; r.RenderMeasureNumbersOnlyAtSystemStart = true;
       r.MinimumDistanceBetweenSystems = this.below() + 3.4;
-      osmd.setOptions({ autoBeam: !j.xml.includes('<beam'), drawMeasureNumbers: true, drawMeasureNumbersOnlyAtSystemStart: true });
+      osmd.setOptions({ autoBeam: false, drawMeasureNumbers: true, drawMeasureNumbersOnlyAtSystemStart: true });
       this.host.style.width = `${a.w}px`;
-      await osmd.load(j.xml);
+      await osmd.load(withBeams(j.xml));
       // lines of music from the top; as many as fit in the area make a page
       const lay = (z: number) => {
         osmd.zoom = z;

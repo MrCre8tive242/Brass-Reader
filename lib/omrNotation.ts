@@ -581,6 +581,8 @@ export function notationToMusicXml(score: NScore): ConvertResult {
 export function mergeCorrections(base: NScore, fixText: string): number {
   const fix = parseNotation(fixText);
   let replaced = 0;
+  const single = base.parts.length === 1 && fix.parts.length <= 1;
+  const same = (a: NBar, b: NBar) => a.fullRest === b.fullRest && JSON.stringify(a.items) === JSON.stringify(b.items);
   fix.parts.forEach((fp, i) => {
     const byName = fp.name ? base.parts.findIndex((p) => p.name && p.name.toLowerCase() === fp.name.toLowerCase()) : -1;
     const target = base.parts[byName >= 0 ? byName : Math.min(i, base.parts.length - 1)];
@@ -594,6 +596,9 @@ export function mergeCorrections(base: NScore, fixText: string): number {
       if (idx < 0) continue;
       // A rhythm correction often omits the barline, volta and signature.
       const original = target.bars[idx];
+      // a doubt is settled when the second look reads the same notes without a doubt of its own;
+      // when it still doubts the bar, its newer remark takes the place of the old one
+      if (single && (same(original, b) || fix.notes.some((n) => n.bar === b.label))) base.notes = base.notes.filter((n) => n.bar !== b.label);
       target.bars[idx] = {
         ...b, repeatStart: original.repeatStart || b.repeatStart, repeatEnd: original.repeatEnd || b.repeatEnd,
         times: b.times ?? original.times, endingStart: b.endingStart ?? original.endingStart,

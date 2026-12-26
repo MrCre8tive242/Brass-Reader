@@ -58,7 +58,7 @@ Bars: the bar number, a colon, then the contents separated by spaces.
 - Signs and jumps, in the bar where they are printed: segno, coda, tocoda, fine, dc, dc.fine, dc.coda, ds, ds.fine, ds.coda
 - A change of key, time or clef during the piece goes at the start of the bar where it happens: key=1# time=3/4 clef=bass
 - Lines that start with # are comments. Start every line of music on the page (every system) with one, like "# page 1 system 3". It keeps your place.
-- When something is truly doubtful (a smudge, a cut-off edge, unclear handwriting), still write your best reading in the bar, and add a line after the bars: "? 12: could be A4 or B4, the note head is smudged". The player is shown these as bars to check, so use them for real doubt only.
+- When something is truly doubtful (a smudge, a cut-off edge, unclear handwriting), still write your best reading in the bar, and add a line after the bars: "? 12: could be A4 or B4, the note head is smudged". The player is shown these as bars to check, so use them for real doubt only. A crowded rhythm is not a doubt: when the heads and beams can be seen and the bar adds up, write no ? line.
 
 Bar numbers: the first full bar is 1. An incomplete first bar (pickup) is 0. Count every bar. If bar numbers are printed on the page, yours must agree with them. Never leave out or merge bars: if a bar is hard to read, write your best reading and add a ? line.
 
@@ -180,15 +180,18 @@ export interface BarProblem {
 }
 
 /** Second look at specific bars: the reply carries only the corrected lines. */
-export function fixBarsPrompt(previous: string, problems: BarProblem[]): string {
-  const list = problems.slice(0, 40).map((p) => `- ${p.part ? `${p.part}, ` : ''}bar ${p.label}${p.raw ? ` (read as: ${p.raw})` : ''}: ${p.what}`).join('\n');
+export function fixBarsPrompt(previous: string, problems: BarProblem[], doubts: BarProblem[] = []): string {
+  const lines = (bars: BarProblem[]) => bars.slice(0, 40).map((p) => `- ${p.part ? `${p.part}, ` : ''}bar ${p.label}${p.raw ? ` (read as: ${p.raw})` : ''}: ${p.what}`).join('\n');
+  const found = [
+    problems.length ? `A check found bars that cannot be right:\n${lines(problems)}` : '',
+    doubts.length ? `You were not sure about these bars:\n${lines(doubts)}\nSettle each one: find the bar in the image, count its note heads, then the beams or flags on each stem (a short extra beam touching one stem makes only that note a sixteenth), then add up the values. Write the bar line again even when nothing changes. Add a ? line for it only if the print itself cannot be made out.` : '',
+  ].filter(Boolean).join('\n\n');
   return `You read these pages a moment ago. This was your reading:
 <reading>
 ${previous}
 </reading>
 
-A check found bars that cannot be right:
-${list}
+${found}
 
 Look at each of those bars in the image again, note by note: values, dots, rests, ties, beams and flags, and whether a bar line was missed or added. For a curve, look at the two note heads it joins before the curve itself; the wrong note can also be in the next bar, so correct that line if needed. Reply with only the corrected bar lines in the same format, one line per bar (for example "7: C5:q D5:q E5:h"), and nothing else. If the reading has several parts, put each corrected line under its "part:" line.
 If a bar really is as you wrote it because the time signature changes there, write it again with the change (time=3/4). If most bars are off in the same way, the time signature in the header is probably wrong: send a corrected "time:" line as well.`;
