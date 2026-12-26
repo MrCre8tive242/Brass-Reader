@@ -51,8 +51,8 @@ test('your own grooves are listed before the starter patterns; the recorder is a
   // nothing of your own yet: starters first
   const order = () => page.getByTestId('groove-studio').locator('h3.sec').allTextContents();
   expect((await order()).slice(0, 2)).toEqual(['Built in', 'Starter patterns']);
-  await expect(page.getByTestId('builtin-row')).toHaveCount(1);
-  await expect(page.getByTestId('builtin-row')).toContainText('Junkanoo');
+  await expect(page.getByTestId('builtin-row')).toHaveCount(2);
+  await expect(page.getByTestId('builtin-row')).toContainText(['Junkanoo', 'Ooogway']);
   await importIt(page, 'Mine', kitFile('Mine'));
   await expect(page.getByTestId('groove-row')).toHaveCount(1);
   expect(await order()).toEqual(['Your grooves', 'Built in', 'Starter patterns']);
