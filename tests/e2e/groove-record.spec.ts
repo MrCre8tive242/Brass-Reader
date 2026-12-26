@@ -15,7 +15,7 @@ export async function openStudio(page: Page) {
 
 /** Record about `ms` of the fake drummers and land on the review screen. */
 export async function recordLine(page: Page, ms = 7500) {
-  await page.getByRole('button', { name: 'Record your drum line' }).click();
+  await page.getByRole('button', { name: 'Record your percussion' }).click();
   await page.getByLabel('Click tempo').fill('240');
   await page.getByLabel('Click tempo').blur();
   await page.getByRole('button', { name: 'Start recording' }).click();
@@ -32,7 +32,7 @@ test.describe('D1. record your drum line', () => {
     await openStudio(page);
     await expect(page.getByTestId('no-grooves')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Record your drum line' }).click();
+    await page.getByRole('button', { name: 'Record your percussion' }).click();
     await page.getByLabel('Click tempo').fill('240');
     await page.getByLabel('Click tempo').blur();
     await page.getByRole('button', { name: 'Start recording' }).click();
@@ -118,7 +118,7 @@ test.describe('D1. record your drum line', () => {
     });
     await openDrone(page, 'dr2');
     await openStudio(page);
-    await page.getByRole('button', { name: 'Record your drum line' }).click();
+    await page.getByRole('button', { name: 'Record your percussion' }).click();
     await page.getByRole('button', { name: 'Start recording' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'microphone is blocked' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();

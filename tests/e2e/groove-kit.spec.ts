@@ -25,9 +25,9 @@ test.describe('D2. starter kit', () => {
     await openDrone(page, 'kitj');
     await openStudio(page);
     const row = page.getByTestId('builtin-row');
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText('Junkanoo');
-    await expect(row).not.toContainText(LABEL);
+    await expect(row).toHaveCount(2);
+    await expect(row.first()).toContainText('Junkanoo');
+    await expect(row.first()).not.toContainText(LABEL);
     await page.getByRole('button', { name: 'Play Junkanoo', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop Junkanoo', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Stop Junkanoo', exact: true }).click();
@@ -42,7 +42,27 @@ test.describe('D2. starter kit', () => {
     await page.getByRole('button', { name: 'Close grooves' }).click();
     await page.getByLabel('Groove', { exact: true }).selectOption({ label: 'Junkanoo' });
     await expect(page.getByTestId('drums-starter-label')).toHaveCount(0);
-    await expect(page.getByLabel('Drums on')).toBeChecked();
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
+    expect(errs).toEqual([]);
+  });
+
+  test('the built-in Ooogway groove: in the Percussion list, copies as written, and loops under the score', async ({ page }) => {
+    const errs = collectConsoleErrors(page);
+    await openDrone(page, 'kito');
+    await openStudio(page);
+    await page.getByRole('button', { name: 'Play Ooogway', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop Ooogway', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit a copy of Ooogway', exact: true }).click();
+    await expect(page.getByLabel('Preview tempo BPM')).toHaveValue('132');
+    for (const name of ['Cowbell high step 10: on', 'Finger cymbals step 4: on', 'Wood blocks step 3: on', 'Maracas step 3: on', 'Deep bass drum step 6: on', 'Deep bass drum step 7: empty']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Back to grooves' }).click();
+    await page.getByRole('button', { name: 'Close grooves' }).click();
+    await page.getByLabel('Groove', { exact: true }).selectOption({ label: 'Ooogway' });
+    await expect(page.getByTestId('status-drums')).toHaveText('Ooogway');
+    await expect(page.getByTestId('drums-starter-label')).toHaveCount(0);
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
     expect(errs).toEqual([]);
   });
 
@@ -137,7 +157,7 @@ test.describe('D2. starter kit', () => {
     await page.getByLabel('Preview tempo BPM').blur();
     await page.getByRole('button', { name: 'Hear the pattern' }).click();
     await expect(page.locator('.cell.now').first()).toBeVisible();
-    await expect(page.locator('.cell.now')).toHaveCount(10); // one step of every instrument
+    await expect(page.locator('.cell.now')).toHaveCount(13); // one step of every instrument
     const col = async () => page.locator('.kitrow').first().locator('.cell').evaluateAll((els) => els.findIndex((e) => e.classList.contains('now')));
     const seen = new Set<number>();
     for (let i = 0; i < 25; i++) { seen.add(await col()); await page.waitForTimeout(60); }

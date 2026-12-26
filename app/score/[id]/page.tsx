@@ -710,7 +710,7 @@ export default function ScorePage() {
   }
   const practiceTabs = [
     ...(hornId ? [{ id: 'horn', label: hornName, on: guided }] : []),
-    { id: 'edit', label: 'Edit bar' }, { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Drums', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
+    { id: 'edit', label: 'Edit bar' }, { id: 'ask', label: 'Ask' }, { id: 'loop', label: 'Loop', on: !!loopNow }, { id: 'drums', label: 'Percussion', on: drumsLive }, { id: 'pitch', label: 'Pitch', on: pitchOn },
     { id: 'record', label: 'Record', on: recBusy }, { id: 'band', label: 'Band' },
     ...(reed ? [] : [{ id: 'fingerings', label: fingerWord, on: fingerShown }]), { id: 'range', label: 'Range', on: rangeOn && rangeIssues.length > 0 },
   ];
@@ -919,7 +919,7 @@ export default function ScorePage() {
         <Section id="loop" title="Loop and speed trainer" open status={loopStatus} live={!!loopNow}>
           <LoopPanel measureCount={measureCount} loop={normalizeLoop(loop, measureCount)} draft={loopDraft} trainer={trainer} onDraft={setLoopDraft} onLoop={changeLoop} onTrainer={changeTrainer} />
         </Section>
-        <Section id="drums" title="Drums" status={drumStatusLine} live={drumsLive}>
+        <Section id="drums" title="Percussion" status={drumStatusLine} live={drumsLive}>
           <DrumsPanel settings={drums} grooves={allGrooves} status={drumStatus} onChange={changeDrums} onOpenStudio={() => setStudioOpen(true)} />
         </Section>
         <Section id="pitch" title="Pitch check" status={pitchOn ? (playing ? 'Listening' : 'On') : 'Off'} live={pitchOn}>

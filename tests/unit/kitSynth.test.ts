@@ -126,6 +126,18 @@ describe('starter kit sounds (rendered samples)', () => {
     expect(cy.filter(([f]) => f > 3000).reduce((a, [, m]) => a + m * m, 0) / cy.reduce((a, [, m]) => a + m * m, 0)).toBeGreaterThan(0.5);
   });
 
+  it('the hand percussion: a ringing ting, a short hollow knock, a dry shake', () => {
+    const top = (y: Float32Array) => peaks(spectrum(y, RATE, 0, Math.round(0.05 * RATE)), 1)[0][0];
+    const ting = renderKit('fingerCym', 1, 0, RATE), knock = renderKit('woodBlock', 1, 0, RATE), shake = renderKit('maracas', 1, 0, RATE);
+    expect(top(ting)).toBeGreaterThan(2500);
+    expect(top(knock)).toBeGreaterThan(780);
+    expect(top(knock)).toBeLessThan(980);
+    expect(centroid(spectrum(shake, RATE))).toBeGreaterThan(4000);
+    expect(ringS(ting)).toBeGreaterThan(0.2);
+    expect(ringS(knock)).toBeLessThan(0.12);
+    expect(ringS(shake)).toBeLessThan(0.12);
+  });
+
   it('no two takes are the same, and the same take is always the same', () => {
     for (const k of KIT_INSTS) {
       const a = renderKit(k.id, 1, 0, RATE), b = renderKit(k.id, 1, 1, RATE), c = renderKit(k.id, 1, 2, RATE);

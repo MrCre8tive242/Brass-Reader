@@ -72,7 +72,7 @@ export default function Home() {
           <div className="cover-copy">
             <p className="cover-meta">Trumpet <span>·</span> 8 bars <span>·</span> 76 BPM</p>
             <h2 id="sample-title">Bay Street<br /><em>Warm-Up</em></h2>
-            <p className="cover-description">Play along with fingerings and a Junkanoo drum groove.</p>
+            <p className="cover-description">Play along with fingerings and Junkanoo percussion.</p>
             <Link href={`/score/${PRACTICE_SAMPLE_ID}`} className="btn cover-play"><PlayIcon size={16} /> Try a sample</Link>
           </div>
         </section>

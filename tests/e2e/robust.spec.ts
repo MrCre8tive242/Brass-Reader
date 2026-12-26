@@ -53,7 +53,7 @@ test.describe('when the device is full', () => {
     // more settings: no second message on top, no error
     await openPractice(page, 'drums');
     await page.getByLabel('Groove', { exact: true }).selectOption({ index: 1 });
-    await expect(page.getByLabel('Drums on')).toBeChecked();
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
     await expect(page.getByTestId('toast')).toHaveCount(1);
     expect(errs).toEqual([]);
   });

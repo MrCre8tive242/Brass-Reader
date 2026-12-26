@@ -5,7 +5,7 @@ export type Feel = 'straight' | 'triplet';
 
 // ---------- the starter kit ----------
 
-export type KitInst = 'bass' | 'lead' | 'cowHi' | 'cowLo' | 'whistle' | 'cymbal' | 'jkBass' | 'tumHi' | 'tumLo' | 'tumMid';
+export type KitInst = 'bass' | 'lead' | 'cowHi' | 'cowLo' | 'whistle' | 'cymbal' | 'jkBass' | 'tumHi' | 'tumLo' | 'tumMid' | 'fingerCym' | 'woodBlock' | 'maracas';
 export const KIT_INSTS: { id: KitInst; label: string; gm: number }[] = [
   { id: 'bass', label: 'Bass drum', gm: 36 },
   { id: 'lead', label: 'Lead drum', gm: 47 },
@@ -18,6 +18,10 @@ export const KIT_INSTS: { id: KitInst; label: string; gm: number }[] = [
   { id: 'tumHi', label: 'Tum tum high', gm: 63 },
   { id: 'tumLo', label: 'Tum tum low', gm: 64 },
   { id: 'tumMid', label: 'Tum tum middle', gm: 62 },
+  // the hand percussion of the Ooogway groove (General MIDI has no finger cymbals: the open triangle is the nearest)
+  { id: 'fingerCym', label: 'Finger cymbals', gm: 81 },
+  { id: 'woodBlock', label: 'Wood blocks', gm: 76 },
+  { id: 'maracas', label: 'Maracas', gm: 70 },
 ];
 const GM_OF = Object.fromEntries(KIT_INSTS.map((k) => [k.id, k.gm])) as Record<KitInst, number>;
 
@@ -93,16 +97,28 @@ function named(rows: Partial<Record<KitInst, string>>): KitPattern {
   return p;
 }
 // rows: bass, lead, cowbell high, cowbell low, whistle (docs/GROOVE_RESEARCH.md, section 3). Hypotheses, not transcriptions.
-export const STARTERS: { id: string; name: string; pattern: KitPattern; traditional?: boolean }[] = [
+export const STARTERS: { id: string; name: string; pattern: KitPattern; traditional?: boolean; /** The tempo of the score it comes from: how it is previewed. */ bpm?: number }[] = [
   {
     // from the player's own score (bar 31: cymbals, bass drums, drum set played on a tum tum), approved by ear at 125 BPM
-    id: 'junkanoo', name: 'Junkanoo', traditional: true,
+    id: 'junkanoo', name: 'Junkanoo', traditional: true, bpm: 125,
     pattern: named({
       cymbal: '..X...X...X...X.',
       jkBass: 'X.....x.X.....x.',
       tumHi: '..xxX.xx.xxxX.xx',
       tumMid: 'X.......X.......', // beats 1 and 3, under the bass drum's quarter notes: hit in the middle of the skin, deeper
       tumLo: 'x..x..x.x..x..x.',
+    }),
+  },
+  {
+    // the percussion staves of the player's score "Ooogway" (its two bars are the same), as written, at 132 BPM.
+    // A tied note is held, not struck again: the bass drum sounds on the second sixteenth of beats 2 and 4.
+    id: 'ooogway', name: 'Ooogway', traditional: true, bpm: 132,
+    pattern: named({
+      cowHi: '.........x.x..x.',
+      fingerCym: 'x..xx.xxxx.xx.xx',
+      woodBlock: 'x.xxx.xxx.xxx.xx',
+      maracas: '..x...x...x...x.',
+      jkBass: 'X....x..X....x..',
     }),
   },
   {
@@ -133,8 +149,9 @@ export interface Groove {
   starter?: boolean;
   /** A built-in groove taken from a real score (not a guessed starter): shown without the starter warning. */
   traditional?: boolean;
-  // recorded
+  /** Recorded: the tempo it was played at. Built in: the tempo it is previewed at. */
   bpm?: number;
+  // recorded
   bars?: number;
   /** How the quantize snaps: to sixteenths (straight) or triplet eighths. Also the default feel of a kit groove. */
   feel: Feel;
@@ -157,7 +174,7 @@ export interface Groove {
 export function starterGroove(id: string): Groove | null {
   const s = STARTERS.find((x) => x.id === id);
   if (!s) return null;
-  return { id: s.id, name: s.traditional ? s.name : `Starter ${s.name}`, kind: 'kit', createdAt: 0, starter: true, ...(s.traditional ? { traditional: true } : {}), feel: 'straight', pattern: s.pattern };
+  return { id: s.id, name: s.traditional ? s.name : `Starter ${s.name}`, kind: 'kit', createdAt: 0, starter: true, ...(s.traditional ? { traditional: true } : {}), ...(s.bpm ? { bpm: s.bpm } : {}), feel: 'straight', pattern: s.pattern };
 }
 export const starterGrooves = (): Groove[] => STARTERS.map((s) => starterGroove(s.id)!);
 
@@ -288,8 +305,12 @@ export function playbackRateFor(origBpm: number, bpm: number): number {
 /** The newest way of cutting slices (see `Groove.v`). */
 export const SLICE_VERSION = 2;
 
-/** A recorded groove saved by an older version gets its slices cut again the current way (same hits, same loop). */
+/**
+ * Bring a groove saved by an older version up to date: a step pattern gets an empty row for every instrument added since,
+ * a recorded one gets its slices cut again the current way (same hits, same loop).
+ */
 export function upgradeGroove<T extends Groove>(g: T): T {
+  if (g.kind === 'kit') { const pattern = parsePattern(g.pattern); return pattern ? { ...g, pattern } : g; }
   if (g.kind !== 'recorded' || (g.v ?? 1) >= SLICE_VERSION || !g.onsets?.length || !g.bpm || !g.durationS) return g;
   const slices = buildSlices(g.onsets, g.durationS, g.downbeatS ?? 0, g.bpm, Math.max(1, g.bars ?? 1), g.onsetStarts);
   return slices.length ? { ...g, slices, v: SLICE_VERSION } : g;

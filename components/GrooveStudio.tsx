@@ -24,7 +24,7 @@ interface Props {
 type View =
   | { k: 'list' }
   | { k: 'record' }
-  | { k: 'kit'; existing?: StoredGroove; from?: { name: string; pattern: KitPattern; starter: boolean } }
+  | { k: 'kit'; existing?: StoredGroove; from?: { name: string; pattern: KitPattern; starter: boolean; bpm?: number } }
   | { k: 'review'; samples: Float32Array; rate: number; analysis: Analysis; existing?: StoredGroove };
 
 const MAX_GROOVE_FILE = 20 * 1024 * 1024;
@@ -71,7 +71,7 @@ export default function GrooveStudio({ getCtx, clickBpm, onClose, onChanged }: P
       const buf = await decode(g);
       if (g.kind === 'recorded' && !buf) { fail(); return; }
       setPreviewId(g.id);
-      preview.play(g, buf, g.kind === 'recorded' ? g.bpm ?? 100 : g.traditional ? 125 : 110);
+      preview.play(g, buf, g.bpm ?? (g.kind === 'recorded' ? 100 : 110));
     } catch { fail(); }
   }
 
@@ -136,7 +136,7 @@ export default function GrooveStudio({ getCtx, clickBpm, onClose, onChanged }: P
   backRef.current = goBack;
   useModal({ open: true, ref: root, onClose: () => backRef.current(), inert: ['.topbar', 'main.page', '.sheet', '.transport'], returnTo: '[data-testid="open-studio"]' });
 
-  const title = view.k === 'list' ? 'Grooves' : view.k === 'record' ? 'Record your drum line' : view.k === 'kit' ? 'Step pattern' : view.existing ? 'Edit groove' : 'Your recording';
+  const title = view.k === 'list' ? 'Grooves' : view.k === 'record' ? 'Record your percussion' : view.k === 'kit' ? 'Step pattern' : view.existing ? 'Edit groove' : 'Your recording';
 
   // what the band recorded comes first once there is something to show
   const mineBlock = (
@@ -180,7 +180,7 @@ export default function GrooveStudio({ getCtx, clickBpm, onClose, onChanged }: P
                     <div className="ginfo"><strong>{g.name}</strong><span className="muted small">{meta(g)}</span>{rowError?.id === g.id && <p className="error" role="alert" data-testid="preview-error"><AlertIcon size={18} /> {rowError.text}</p>}</div>
                     <div className="gbtns">
                       <button type="button" className="btn sm" onClick={() => togglePreview(g)} aria-label={`${previewId === g.id ? 'Stop' : 'Play'} ${g.name}`}>{previewId === g.id ? 'Stop' : 'Play'}</button>
-                      <button type="button" className="btn sm" onClick={() => { preview.stop(); setView({ k: 'kit', from: { name: g.name.replace(/^Starter /, ''), pattern: g.pattern!, starter: !g.traditional } }); }} aria-label={`Edit a copy of ${g.name}`}>Edit a copy</button>
+                      <button type="button" className="btn sm" onClick={() => { preview.stop(); setView({ k: 'kit', from: { name: g.name.replace(/^Starter /, ''), pattern: g.pattern!, starter: !g.traditional, bpm: g.bpm } }); }} aria-label={`Edit a copy of ${g.name}`}>Edit a copy</button>
                     </div>
                   </li>
   );
@@ -221,7 +221,7 @@ export default function GrooveStudio({ getCtx, clickBpm, onClose, onChanged }: P
         {view.k === 'list' && (
           <>
             <div className="prow">
-              <button type="button" className="btn primary" onClick={() => { setNotice(null); setView({ k: 'record' }); }}><MicIcon size={20} /> Record your drum line</button>
+              <button type="button" className="btn primary" onClick={() => { setNotice(null); setView({ k: 'record' }); }}><MicIcon size={20} /> Record your percussion</button>
               <button type="button" className="btn" onClick={() => { setNotice(null); setView({ k: 'kit' }); }}>New step pattern</button>
               <label className="btn" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') (e.currentTarget.querySelector('input') as HTMLInputElement)?.click(); }}>
                 Import a groove file

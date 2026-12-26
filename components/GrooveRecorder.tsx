@@ -70,7 +70,7 @@ export function GrooveRecorder({ getCtx, clickBpm, onDone, onCancel }: RecordPro
     setPhase('analysing');
     const ctx = getCtx()!;
     const { samples, rate } = await r.stop();
-    if (samples.length < rate * 1.5) { setError('That was too short to work with. Record at least a couple of seconds of the drums.'); setPhase('idle'); return; }
+    if (samples.length < rate * 1.5) { setError('That was too short to work with. Record at least a couple of seconds of the percussion.'); setPhase('idle'); return; }
     try {
       const analysis = await analyzeRecording(ctx, samples, rate, { countInS: countInS.current, clickBpm: tempo });
       onDone({ samples, rate, analysis });
@@ -117,7 +117,7 @@ export function GrooveRecorder({ getCtx, clickBpm, onDone, onCancel }: RecordPro
   return (
     <div className="grec" data-testid="groove-recorder">
       <RecorderSteps current={1} />
-      <p className="muted small">Put the phone near the drums. Use headphones for the count-in click so the microphone does not hear it. Record a few bars of the drum line (one to four is plenty). Next you pick how many bars make the loop. The longest recording is {MAX_RECORD_S} seconds.</p>
+      <p className="muted small">Put the phone near the percussion. Use headphones for the count-in click so the microphone does not hear it. Record a few bars (one to four is plenty). Next you pick how many bars make the loop. The longest recording is {MAX_RECORD_S} seconds.</p>
       {error && <p className="error" role="alert"><AlertIcon size={18} /> {error}</p>}
       <div className="prow">
         <span className="plabel">Click tempo</span>
@@ -161,7 +161,7 @@ export function GrooveReview({ getCtx, samples, rate, analysis, existing, wav, o
   const [down, setDown] = useState(existing?.downbeatS ?? analysis.downbeatS);
   const [quant, setQuant] = useState(existing?.quantize ?? 0);
   const [feel, setFeel] = useState<Feel>(existing?.feel ?? 'straight');
-  const [name, setName] = useState(existing?.name ?? `Drum line ${new Date().toLocaleDateString()}`);
+  const [name, setName] = useState(existing?.name ?? `Percussion ${new Date().toLocaleDateString()}`);
   const taps = useRef<number[]>([]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -217,7 +217,7 @@ export function GrooveReview({ getCtx, samples, rate, analysis, existing, wav, o
 
   function save() {
     const g: StoredGroove = {
-      ...groove, id: existing?.id ?? newId(), name: name.trim() || 'Drum line',
+      ...groove, id: existing?.id ?? newId(), name: name.trim() || 'Percussion',
       audio: existing?.audio ?? new Blob([wav ? wav : (encodeWav(samples, rate) as BlobPart)], { type: 'audio/wav' }),
     };
     onSave(g);
@@ -227,9 +227,9 @@ export function GrooveReview({ getCtx, samples, rate, analysis, existing, wav, o
     <div className="grec" data-testid="groove-review">
       <RecorderSteps current={2} />
       <h3 className="stephead"><span className="n" aria-hidden>2</span> Check the tempo and the downbeat</h3>
-      {found.times.length === 0 && <p className="error" role="alert"><AlertIcon size={18} /> No drum hits were found. Move the phone closer, or record again louder.</p>}
-      {heard === 'hot' && <p className="muted small" data-testid="level-note">The drums overloaded the microphone. The groove still works, but it will sound cleaner recorded from a few steps further back.</p>}
-      {heard === 'quiet' && found.times.length > 0 && <p className="muted small" data-testid="level-note">That was very quiet. It has been turned up, but a recording from closer to the drums will sound better.</p>}
+      {found.times.length === 0 && <p className="error" role="alert"><AlertIcon size={18} /> No hits were found. Move the phone closer, or record again louder.</p>}
+      {heard === 'hot' && <p className="muted small" data-testid="level-note">The percussion overloaded the microphone. The groove still works, but it will sound cleaner recorded from a few steps further back.</p>}
+      {heard === 'quiet' && found.times.length > 0 && <p className="muted small" data-testid="level-note">That was very quiet. It has been turned up, but a recording from closer to the percussion will sound better.</p>}
       <Waveform samples={samples} rate={rate} onsets={found.times} downbeatS={down} loopS={loopSeconds(bars, bpm)} barS={barS} onDownbeat={(s) => setDown(Math.round(s * 1000) / 1000)} />
       <div className="prow">
         <span className="plabel">Downbeat (beat 1)</span>

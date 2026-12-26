@@ -24,7 +24,7 @@ test.describe('Video sound: what is in the mix', () => {
     await openDrone(page, 'vg1');
     await openPractice(page, 'drums');
     await page.getByRole('button', { name: 'Grooves…' }).click();
-    await page.getByRole('button', { name: 'Record your drum line' }).click();
+    await page.getByRole('button', { name: 'Record your percussion' }).click();
     await page.getByLabel('Click tempo').fill('240');
     await page.getByLabel('Click tempo').blur();
     await page.getByRole('button', { name: 'Start recording' }).click();
@@ -44,7 +44,7 @@ test.describe('Video sound: what is in the mix', () => {
 
     await page.getByTestId('download-video').click();
     const d = page.getByTestId('video-dialog');
-    await expect(d.getByLabel('Include drums')).toBeChecked();
+    await expect(d.getByLabel('Include percussion')).toBeChecked();
     await page.waitForFunction(() => { const w = window as unknown as Record<string, unknown>; return !!w.__brVideoLib && !!w.__brVideoJob; });
     // the drums alone (horn muted), whole and in pieces
     const r = await page.evaluate(async () => {

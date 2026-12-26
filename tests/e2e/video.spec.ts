@@ -91,7 +91,7 @@ test.describe('Download video', () => {
     for (const s of ['Numbers', 'Valve dots', 'Both', 'Off']) await expect(d.getByRole('radio', { name: s, exact: true })).toBeVisible();
     await expect(d.getByRole('radio', { name: 'Both', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(d.getByLabel('Count-in bar')).toBeChecked();
-    await expect(d.getByLabel('Include drums')).toBeDisabled(); // no groove chosen on this score
+    await expect(d.getByLabel('Include percussion')).toBeDisabled(); // no groove chosen on this score
     await expect(d.getByLabel('Only the looped bars')).toHaveCount(0); // no loop set
     // what the file will be is said before it is made; the length follows the count-in
     await expect(page.getByTestId('video-route')).toContainText(/MP4|WebM/);
@@ -398,7 +398,7 @@ test.describe('The sound of a video', () => {
   test('is made in pieces that join without a seam (horn and kit drums), and louder than the bare mix', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as Record<string, unknown>).__brTest = true; });
     await openDialog(page, 'v-seam', 133, { drums: { grooveId: 'starter-c', on: true, volume: 0.6, inTakes: true, inMidi: false } });
-    await expect(page.getByTestId('video-dialog').getByLabel('Include drums')).toBeChecked();
+    await expect(page.getByTestId('video-dialog').getByLabel('Include percussion')).toBeChecked();
     await page.waitForFunction(() => { const w = window as unknown as Record<string, unknown>; return !!w.__brVideoLib && !!w.__brVideoJob; });
     const r = await page.evaluate(async () => {
       type Chan = [Float32Array, Float32Array];

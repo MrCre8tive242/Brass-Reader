@@ -56,7 +56,7 @@ test('your own grooves are listed before the starter patterns; the recorder is a
   await importIt(page, 'Mine', kitFile('Mine'));
   await expect(page.getByTestId('groove-row')).toHaveCount(1);
   expect(await order()).toEqual(['Your grooves', 'Built in', 'Starter patterns']);
-  await page.getByRole('button', { name: 'Record your drum line' }).click();
+  await page.getByRole('button', { name: 'Record your percussion' }).click();
   const steps = page.getByTestId('rec-steps');
   await expect(steps).toContainText('1 Record');
   await expect(steps).toContainText('2 Check tempo');

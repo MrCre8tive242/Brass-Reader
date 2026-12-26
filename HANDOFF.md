@@ -51,6 +51,12 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 - Checked with a stand-in reader on made-up pages (2 tunes, tilted / soft photos): every note, tie and slur right. That test is easy: old and new were both perfect on the notes. **Not yet tried on the live reader or a real page.**
 - Before selling: accounts and payments, a hard limit on scan costs, privacy policy and terms, a private repo, sample licence and self-hosting, error monitoring.
 
+### Percussion (Dec 2026)
+- The practice section "Drums" is now called **Percussion** everywhere on screen. Code names, test ids and saved settings still say `drums`.
+- Built-in groove **Ooogway** (`STARTERS` in `lib/groove.ts`): the percussion staves of the player's score of that name, 132 BPM, one bar (its two bars are the same). Tied notes are struck once, so the bass drum hits steps 1, 6, 9 and 14.
+- New synthesized sounds in `lib/kitSynth.ts`: `fingerCym`, `woodBlock`, `maracas`. Balanced by measurement only; the player has not judged them by ear yet.
+- `upgradeGroove` fills in empty rows for instruments added after a pattern was saved.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.
