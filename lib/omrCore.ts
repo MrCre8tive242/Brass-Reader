@@ -44,7 +44,7 @@ export interface OmrDeps {
 export const SECOND_LOOK_BUDGET_MS = 140_000;
 
 /** A bar the reader itself was unsure about. `bar` is the printed bar label. */
-export interface OmrFlag { bar: string; text: string }
+export interface OmrFlag { bar: string; text: string; /** The reader's own remark, not a failed check. */ doubt?: true }
 
 export type OmrResult =
   | { ok: true; status: 200; musicxml: string; engine: 'claude' | 'audiveris'; warnings: string[]; flags: OmrFlag[] }
@@ -151,6 +151,8 @@ interface Evaluated {
   flags: OmrFlag[];
   /** Bars worth a second look by the reader. */
   problems: BarProblem[];
+  /** Bars that add up but that the reader itself was unsure about: looked at once more before the player is asked. */
+  doubts: BarProblem[];
 }
 
 const fmtQ = (n: number) => String(Math.round(n * 100) / 100);
@@ -166,7 +168,7 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
   if (r.kind === 'xml') {
     if (!validateMusicXml(r.xml).ok) return null;
     const rep = analyseAndRepair(r.xml);
-    return { xml: rep.xml, warnings: rep.warnings, flags: [], problems: rep.issues.map((i) => ({ label: i.label, what: sumProblem(i) })) };
+    return { xml: rep.xml, warnings: rep.warnings, flags: [], problems: rep.issues.map((i) => ({ label: i.label, what: sumProblem(i) })), doubts: [] };
   }
   const conv = notationToMusicXml(r.score);
   if (!validateMusicXml(conv.xml).ok) return null;
@@ -205,12 +207,16 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
     flags.push({ bar: label, text });
     warnings.push(`${label === 'Pickup' ? 'Pickup bar' : `Bar ${label}`}: ${text}`);
   }
+  const doubts: BarProblem[] = [];
   for (const n of r.score.notes) {
     const label = n.bar === '0' ? 'Pickup' : n.bar;
-    flags.push({ bar: label, text: n.text });
+    flags.push({ bar: label, text: n.text, doubt: true });
+    // with several parts it is not certain which one the remark is about: those stay for the player
+    const bar = many ? undefined : r.score.parts[0]?.bars.find((b) => b.label === n.bar);
+    if (bar) doubts.push({ label: n.bar, raw: bar.raw, what: n.text || 'you were not sure' });
     warnings.push(label ? `${label === 'Pickup' ? 'Pickup bar' : `Bar ${label}`}: the reader was not sure${n.text ? ` (${n.text.replace(/[.\s]+$/, '')})` : ''}.` : `The reader noted: ${n.text}`);
   }
-  return { xml: rep.xml, warnings, flags, problems };
+  return { xml: rep.xml, warnings, flags, problems, doubts };
 }
 
 type ClaudeResult =
@@ -250,7 +256,7 @@ async function readInParallel(req: OmrRequest, deps: OmrDeps): Promise<string | 
   return mergeStripReadings(texts);
 }
 
-/** At most two model calls per scan: the reading, then one second look (targeted at the bars that fail the check). */
+/** At most two model calls per scan: the reading, then one second look (at the bars that fail the check or that the reader doubts). */
 async function viaClaude(req: OmrRequest, deps: OmrDeps): Promise<ClaudeResult> {
   const now = deps.now ?? Date.now;
   const t0 = now();
@@ -294,17 +300,19 @@ async function viaClaude(req: OmrRequest, deps: OmrDeps): Promise<ClaudeResult> 
     }
     return first;
   }
-  if (first.problems.length === 0) return first;
+  // the double-check scan is only compared with the first one: its own doubts are not worth a paid second look
+  const doubts = req.hints?.crossCheck ? [] : first.doubts;
+  if (first.problems.length === 0 && doubts.length === 0) return first;
   if (now() - t0 > SECOND_LOOK_BUDGET_MS) {
     console.info('[omr] first reading was slow: skipping the second look');
     return first;
   }
 
-  // some bars fail the check: ask for a second look at exactly those bars
+  // some bars fail the check or are in doubt: ask for a second look at exactly those bars
   let best = first;
   try {
     if (reading.kind === 'notation') {
-      const fix = await deps.callClaude(req, fixBarsPrompt(reading.text, first.problems));
+      const fix = await deps.callClaude(req, fixBarsPrompt(reading.text, first.problems, doubts));
       // the reply holds only corrected lines (and maybe a corrected header): merge them into the first reading
       const merged: NScore = structuredClone(reading.score);
       const changed = fix.includes('<score-partwise') ? 0 : mergeCorrections(merged, fix);

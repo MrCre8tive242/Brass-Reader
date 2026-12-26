@@ -69,3 +69,26 @@ test('two equal notes can be tied by hand, and untied again', async ({ page }) =
   await page.getByRole('button', { name: 'Remove the tie' }).click();
   await expect(chips.first()).not.toContainText('tied');
 });
+
+test('the fix window draws the bar as printed: four quavers under one beam, and no made-up title', async ({ page }) => {
+  // bar 18 of a real trumpet part, with bar 2 short so that the page has something to fix
+  const xml = notationToMusicXml(parseNotation('title: Beams\ntime: 4/4\nkey: 1b\nclef: treble\n1: r:s C5:e C5:s~ C5:s C5:s C5:e C5:e C5:e C5:e A4:e\n2: C5:e E6:e C5:e A4:e\n3: C5:w')).xml;
+  await seedScore(page, 'fx-beam', 'Beams', xml);
+  await page.goto('/score/fx-beam');
+  await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
+  await expect(page.getByTestId('score').locator('.vf-beam').first()).toBeVisible();
+  await page.getByTestId('bar-warnings').locator('summary').click();
+  await page.getByRole('button', { name: 'Fix bar 2' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('svg .vf-stavenote').first()).toBeVisible();
+  await expect(dialog.locator('svg').getByText('Untitled Score')).toHaveCount(0);
+  await expect(dialog.locator('svg .vf-beam')).toHaveCount(1);
+  // the header is dark in every theme: its button must be light too
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+  // with no title above it, the highest note is still inside the drawing
+  const top = await dialog.locator('svg').first().evaluate((svg) => {
+    const box = svg.getBoundingClientRect();
+    return Math.min(...[...svg.querySelectorAll('.vf-stavenote')].map((n) => n.getBoundingClientRect().top)) - box.top;
+  });
+  expect(top).toBeGreaterThan(0);
+});

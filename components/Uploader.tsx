@@ -8,7 +8,7 @@ import { newId, saveScore, getScore, type SavedScore } from '@/lib/library';
 import { addPartsTo, songPartsOf } from '@/lib/song';
 import { INSTRUMENT_IDS, INSTRUMENTS, type InstrumentId } from '@/lib/instruments';
 import { AlertIcon, CameraIcon, CheckIcon, CloseIcon, FileIcon, MusicIcon, RotateIcon } from './Icons';
-import { compareScans } from '@/lib/compareScans';
+import { compareScans, settleDoubts } from '@/lib/compareScans';
 import ScanBarReview from './ScanBarReview';
 import { barsToReview, warningBar } from '@/lib/scanReview';
 import type { BarReadingContext } from '@/lib/omrPrompt';
@@ -172,7 +172,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       const several = p.images.length >= 2 && p.images.length <= 8 && !partHint.trim();
       setBusy(engine === 'audiveris' ? 'Reading with the free reader…' : several ? `Reading ${p.images.length} parts of the page at once…` : 'Reading the music…');
       const hints = { instrument: source === 'auto' ? undefined : source, part: partHint.trim() || undefined };
-      const r = await callOmr({ images: p.images, tiles: p.tiles, hints }, engine);
+      let r = await callOmr({ images: p.images, tiles: p.tiles, hints }, engine);
       let checked = false;
       let alternative: string | undefined;
       let alternatives: string[] = [];
@@ -181,6 +181,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
         try {
           const second = await callOmr({ images: p.images, tiles: p.tiles, hints: { ...hints, crossCheck: true } }, 'claude');
           const diff = compareScans(r.musicxml, second.musicxml);
+          r = settleDoubts(r, second, diff);
           r.flags = [...(r.flags ?? []), ...diff.flags];
           r.warnings = [...new Set([...(r.warnings ?? []), ...diff.warnings])];
           // Only propose a bar when both readings use the same written bar map.

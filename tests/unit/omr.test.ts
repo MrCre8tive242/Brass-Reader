@@ -287,6 +287,30 @@ describe('runOmr with the text format', () => {
     expect(r).toMatchObject({ ok: true, warnings: [] });
     if (r.ok) expect(buildTimeline(r.musicxml).events).toHaveLength(9);
   });
+  const bar18 = 'clef: treble\nkey: 1b\ntime: 4/4\n17: C5:w\n18: r:s C5:e C5:s~ C5:s C5:s C5:e C5:e C5:e C5:e A4:e\n? 18: the grouping of the 16ths and eighths after the tie is hard to see';
+  const line18 = bar18.split('\n')[4];
+  it('a doubt about a bar that adds up is looked at again, and dropped when the notes stay the same', async () => {
+    const d = deps({ callClaude: vi.fn(async (_r, followUp) => (followUp ? line18 : bar18)) });
+    const r = await runOmr({ images: [img] }, 'auto', d);
+    expect(d.callClaude).toHaveBeenCalledTimes(2);
+    expect((d.callClaude as ReturnType<typeof vi.fn>).mock.calls[1][1]).toContain('You were not sure about these bars:\n- bar 18');
+    expect((d.callClaude as ReturnType<typeof vi.fn>).mock.calls[1][1]).not.toContain('cannot be right');
+    expect(r).toMatchObject({ ok: true, flags: [], warnings: [] });
+  });
+  it('a doubt stays when the second look changes the notes, still doubts, or says nothing', async () => {
+    for (const [reply, text] of [
+      [line18.replace('A4:e', 'G4:e'), 'the grouping'], [`${line18}\n? 18: smudged`, 'smudged'], ['It is right.', 'the grouping'],
+    ]) {
+      const r = await runOmr({ images: [img] }, 'auto', deps({ callClaude: vi.fn(async (_r, followUp) => (followUp ? reply : bar18)) }));
+      expect(r.ok && r.flags).toHaveLength(1);
+      expect(r.ok && r.flags[0]).toMatchObject({ bar: '18', doubt: true, text: expect.stringContaining(text) });
+    }
+  });
+  it('the double-check scan does not pay for a second look at a mere doubt', async () => {
+    const d = deps({ callClaude: vi.fn(async () => bar18) });
+    await runOmr({ images: [img], hints: { crossCheck: true } }, 'auto', d);
+    expect(d.callClaude).toHaveBeenCalledTimes(1);
+  });
   it('a second look that makes things worse is thrown away', async () => {
     const d = deps({ callClaude: vi.fn(async (_r, followUp) => (followUp ? '1: F4:q\n2: C5:q\n3: G4:q' : reading)) });
     const r = await runOmr({ images: [img] }, 'auto', d);
@@ -309,7 +333,7 @@ describe('runOmr with the text format', () => {
     const r = await runOmr({ images: [img] }, 'auto', d);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.flags).toEqual([{ bar: '2', text: 'The scan could not read part of this bar.' }, { bar: '1', text: 'third note may be E5 or F5.' }, { bar: 'Pickup', text: 'faint' }]);
+      expect(r.flags).toEqual([{ bar: '2', text: 'The scan could not read part of this bar.' }, { bar: '1', text: 'third note may be E5 or F5.', doubt: true }, { bar: 'Pickup', text: 'faint', doubt: true }]);
       expect(r.warnings).toEqual([
         'Bar 2 may be incomplete (part of it could not be read).',
         'Bar 1: the reader was not sure (third note may be E5 or F5).',

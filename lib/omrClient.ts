@@ -320,7 +320,7 @@ export function setPasscode(v: string): void {
   try { if (v) localStorage.setItem(PASSCODE_KEY, v); else localStorage.removeItem(PASSCODE_KEY); } catch { /* ignore */ }
 }
 
-export interface OmrFlag { bar: string; text: string }
+export interface OmrFlag { bar: string; text: string; /** The reader's own remark, not a failed check. */ doubt?: true }
 export interface OmrResponse { musicxml: string; engine: 'claude' | 'audiveris'; warnings: string[]; flags?: OmrFlag[] }
 export type { OmrHints } from './omrPrompt';
 
