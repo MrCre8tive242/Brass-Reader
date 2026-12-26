@@ -71,6 +71,11 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 4. The Vercel env vars (ANTHROPIC_API_KEY, APP_PASSCODE) are already set; there's no key in the cloud container.
 5. The user does NOT want preview links, because they need the env vars. Deploy straight to production after the tests pass.
 
+## Instrument pictures (the moving horn guide)
+- The eight instruments are our own 3D models, built with Blender's Python package from the scripts in `art/` (no photos are used in the app). `kit.py` holds the shared parts (tubes, bells, valves, metals, lights); one small file per instrument.
+- To change one: `pip install bpy pillow` (Python 3.11), `python art/render.py trumpet out-folder` for each instrument (add `45 12` for a quick draft), then `python art/export.py out-folder`. That writes `public/horns/*.webp` and `lib/hornArtData.ts` (where the buttons, keys and slide positions are).
+- `lib/hornGuide.ts` paints them on the score page and in videos: pressed valves come from the `-down` picture, the trombone's slide is its own picture. The trombone's slide travel is drawn a little shorter than life so that seventh position fits.
+
 ## Tests
 - `npm test`: vitest, 593 tests.
 - `npm run e2e -- --trace off`: Playwright, about 200 tests. Running against `next start -p 3100` is much faster than `next dev`. Chromium is preinstalled; never run `playwright install`.
