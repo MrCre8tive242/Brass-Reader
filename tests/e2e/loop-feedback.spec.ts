@@ -88,7 +88,7 @@ test('after a speed-trainer run your own tempo comes back', async ({ page }) => 
   await page.getByRole('button', { name: 'Close practice tools' }).click();
   await page.getByLabel('BPM', { exact: true }).fill('90');
   await page.getByLabel('BPM', { exact: true }).blur();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByTestId('pass-label')).toContainText(/Pass [3-9]/, { timeout: 15_000 });
   await expect(page.getByLabel('BPM', { exact: true })).toHaveValue('240');
   await page.getByRole('button', { name: 'Pause' }).click();

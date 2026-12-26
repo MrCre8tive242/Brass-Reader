@@ -20,8 +20,8 @@ test('C1. a sousaphone low Bb through a phone microphone is heard in its own oct
   await page.getByRole('button', { name: 'Close practice tools' }).click();
   await page.getByLabel('BPM', { exact: true }).fill('200');
   await page.getByLabel('BPM', { exact: true }).blur();
-  await page.getByRole('button', { name: 'Play' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-mark="green"]')).toHaveCount(4);
   await expect(page.locator('[data-mark="red"]')).toHaveCount(0);
   await openPractice(page, 'pitch');

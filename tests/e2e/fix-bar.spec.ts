@@ -54,3 +54,18 @@ test('Leave as is from inside the fix window', async ({ page }) => {
   await page.getByTestId('leave-as-is').click();
   await expect(page.getByTestId('bar-warnings')).toBeHidden();
 });
+
+test('two equal notes can be tied by hand, and untied again', async ({ page }) => {
+  const tieXml = notationToMusicXml(parseNotation('title: Tie\ntime: 4/4\nclef: treble\n1: C5:w\n2: G5:q G5:q\n3: C5:w')).xml;
+  await seedScore(page, 'fx-tie', 'Tie', tieXml);
+  await page.goto('/score/fx-tie');
+  await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
+  await page.getByTestId('bar-warnings').locator('summary').click();
+  await page.getByRole('button', { name: 'Fix bar 2' }).click();
+  const chips = page.getByTestId('note-chip');
+  await chips.first().click();
+  await page.getByRole('button', { name: 'Tie to the next note' }).click();
+  await expect(chips.first()).toContainText('tied');
+  await page.getByRole('button', { name: 'Remove the tie' }).click();
+  await expect(chips.first()).not.toContainText('tied');
+});

@@ -1,5 +1,5 @@
 import { readMusicXmlFile } from './musicxml';
-import { toGray, flattenLighting, grayToRgba, inkProfile, planStrips, rotatedSize, type Gray } from './imagePrep';
+import { toGray, flattenLighting, grayToRgba, inkProfile, estimateTilt, sharpness, findSurround, hideSurround, planStrips, rotatedSize, type Gray } from './imagePrep';
 import type { OmrHints } from './omrPrompt';
 
 /** Long edge of an image as sent: about the most detail the reader keeps of a page-shaped picture. */
@@ -42,7 +42,7 @@ async function decode(blob: Blob): Promise<{ source: CanvasImageSource; w: numbe
 }
 
 /** A page image (or a horizontal strip of one) ready to be encoded. */
-export interface Drawable { source: CanvasImageSource; w: number; h: number; sy?: number; sh?: number; /** Scale to STRIP_WIDTH wide (up or down) instead of only shrinking. */ zoom?: boolean }
+export interface Drawable { source: CanvasImageSource; w: number; h: number; sy?: number; sh?: number; /** Scale to STRIP_WIDTH wide (up or down) instead of only shrinking. */ zoom?: boolean; /** How crisp the photo is (see `sharpness`); absent for PDFs. */ sharp?: number }
 
 /** Scale for a drawable: its width brought to STRIP_WIDTH if zoomed (at most MAX_ZOOM times larger), never past `maxEdge`. */
 export function drawScale(w: number, sh: number, zoom: boolean | undefined, maxEdge: number): number {
@@ -102,23 +102,43 @@ export function finishPage(src: { source: CanvasImageSource; w: number; h: numbe
   const whole: Drawable = { source: canvas, w, h, zoom: o.split };
   if (!o.clean && !o.split) return [whole];
   let gray: Gray;
+  let tilt = 0;
+  let around: ReturnType<typeof findSurround> = null;
   try {
     const px = ctx.getImageData(0, 0, w, h);
     gray = toGray(px.data, w, h);
     if (o.clean) {
+      around = findSurround(gray);
       gray = flattenLighting(gray);
       grayToRgba(gray, px.data);
       ctx.putImageData(px, 0, 0);
+      whole.sharp = sharpness(hideSurround(gray, around));
+    }
+    // a page photographed at a slant: straighten it, so that it can be cut between the systems and read zoomed in
+    tilt = estimateTilt(hideSurround(gray, around));
+    if (tilt) {
+      const copy = document.createElement('canvas');
+      copy.width = w; copy.height = h;
+      copy.getContext('2d')!.drawImage(canvas, 0, 0);
+      ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate((-tilt * Math.PI) / 180);
+      ctx.drawImage(copy, -w / 2, -h / 2);
+      ctx.restore();
+      copy.width = copy.height = 0;
+      gray = toGray(ctx.getImageData(0, 0, w, h).data, w, h);
     }
   } catch {
     return [whole]; // out of memory or a tainted canvas: send the page as it is
   }
   if (o.split) {
     // pages, screenshots and landscape pages alike: cut at every clean gap between systems
-    const rows = planStrips(inkProfile(gray));
+    const music = hideSurround(gray, around, tilt);
+    const rows = planStrips(inkProfile(music), { lines: inkProfile(music, 210) });
     const edges = [0, ...rows, h];
     const out: Drawable[] = [];
-    for (let i = 0; i + 1 < edges.length; i++) out.push({ source: canvas, w, h, sy: edges[i], sh: edges[i + 1] - edges[i], zoom: true });
+    for (let i = 0; i + 1 < edges.length; i++) out.push({ source: canvas, w, h, sy: edges[i], sh: edges[i + 1] - edges[i], zoom: true, sharp: whole.sharp });
     return out;
   }
   return [whole];
@@ -158,6 +178,9 @@ async function renderPdfPage(job: PdfJob, edge: number): Promise<{ source: HTMLC
   return { source: canvas, w: canvas.width, h: canvas.height };
 }
 
+/** Below this a photo is out of focus or moved. A slightly soft photo (0.12) is still read without a mistake. */
+export const BLUR_LIMIT = 0.1;
+
 /** Progressive size reduction: (long edge px, JPEG quality), gentlest first. */
 export const SHRINK_STEPS: ReadonlyArray<readonly [number, number]> = [
   [2200, 0.85], [2200, 0.72], [1900, 0.7], [1700, 0.65], [1500, 0.6], [1300, 0.55], [1100, 0.5], [900, 0.45], [720, 0.4],
@@ -176,7 +199,7 @@ export function fitToBudget<T>(sources: T[], enc: (src: T, edge: number, quality
 }
 
 export type Prepared =
-  | { kind: 'images'; images: string[]; /** Images per page, top to bottom (1 to 4). */ tiles: number[] }
+  | { kind: 'images'; images: string[]; /** Images per page, top to bottom (1 to 4). */ tiles: number[]; /** Pages (1-based) whose photo is too blurred to read reliably. */ blurred: number[] }
   | { kind: 'musicxml'; xml: string };
 
 export interface FileInput { file: File; rotate?: number }
@@ -271,6 +294,7 @@ export async function prepareFiles(input: (File | FileInput)[], onProgress?: (te
   const split = jobs.length <= SPLIT_MAX_PAGES;
   const sources: Drawable[] = [];
   const tiles: number[] = [];
+  const blurred: number[] = [];
   try {
     if (jobs.length === 0) throw new OmrError('That file has no pages.', 'client');
     for (let i = 0; i < jobs.length; i++) {
@@ -279,8 +303,9 @@ export async function prepareFiles(input: (File | FileInput)[], onProgress?: (te
       const parts = await drawScanPage(jobs[i], split, true);
       sources.push(...parts);
       tiles.push(parts.length);
+      if ((parts[0].sharp ?? 1) < BLUR_LIMIT) blurred.push(i + 1);
     }
-    return { kind: 'images', images: fitToBudget(sources, encode), tiles };
+    return { kind: 'images', images: fitToBudget(sources, encode), tiles, blurred };
   } finally {
     releasePages(sources);
     await dispose();

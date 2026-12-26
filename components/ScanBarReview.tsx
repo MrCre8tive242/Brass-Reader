@@ -36,6 +36,7 @@ const FIXES: { op: NoteOp; label: string; aria: string }[] = [
   { op: 'sharp', label: '♯', aria: 'Make it sharp' },
   { op: 'shorter', label: 'Shorter', aria: 'Make it shorter' },
   { op: 'longer', label: 'Longer', aria: 'Make it longer' },
+  { op: 'tie', label: 'Tie to next', aria: 'Tie to the next note' },
   { op: 'lowerOctave', label: 'Add octave below', aria: 'Add octave below' },
   { op: 'upperOctave', label: 'Add octave above', aria: 'Add octave above' },
 ];
@@ -216,14 +217,14 @@ export default function ScanBarReview({ alternative, reason, xml, part, measure,
                 {handNotes.map((n) => (
                   <button key={n.index} type="button" className={`btn sm${picked === n.index ? ' on' : ''}`} aria-pressed={picked === n.index}
                     onClick={() => setPicked(n.index)} data-testid="note-chip">
-                    {n.index + 1}. {n.name === 'rest' ? 'Rest' : n.name}{n.octave} <span className="muted small">{n.length}</span>
+                    {n.index + 1}. {n.name === 'rest' ? 'Rest' : n.name}{n.octave} <span className="muted small">{n.length}{n.tied ? ', tied' : ''}</span>
                   </button>
                 ))}
               </div>
               <div className="note-ops" role="group" aria-label="Change the note">
                 {FIXES.map((f) => {
                   const rest = handNotes[picked]?.rest && !['shorter', 'longer'].includes(f.op);
-                  return <button key={f.op} type="button" className="btn sm" aria-label={f.aria} disabled={busy || rest} onClick={() => fix(f.op)}>{f.label}</button>;
+                  return <button key={f.op} type="button" className="btn sm" aria-label={f.op === 'tie' && handNotes[picked]?.tied ? 'Remove the tie' : f.aria} disabled={busy || rest} onClick={() => fix(f.op)}>{f.op === 'tie' && handNotes[picked]?.tied ? 'Remove tie' : f.label}</button>;
                 })}
               </div>
             </div>

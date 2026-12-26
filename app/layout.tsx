@@ -5,6 +5,7 @@ import Appearance from '@/components/Appearance';
 export const metadata: Metadata = {
   title: 'Brass Reader',
   description: 'Scan sheet music, hear it, and play your part with brass and woodwind guides.',
+  appleWebApp: { title: 'Brass Reader', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

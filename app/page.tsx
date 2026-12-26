@@ -5,6 +5,7 @@ import { getScore, updateScore, deleteScore, listScores, type SavedScore } from 
 import { lastPracticedId, practiceBar, PRACTICE_SAMPLE_ID } from '@/lib/practiceProgress';
 import { INSTRUMENTS, isInstrumentId } from '@/lib/instruments';
 import Uploader from '@/components/Uploader';
+import LibraryBackup from '@/components/LibraryBackup';
 import Appearance from '@/components/Appearance';
 import { BrandMark, ChevronIcon, MusicIcon, LibraryIcon, PlayIcon, TrashIcon } from '@/components/Icons';
 
@@ -154,6 +155,7 @@ export default function Home() {
           </ul>
         </section>
       </div>
+      {scores && !addTo && <LibraryBackup scores={scores} onRestored={refresh} />}
       <Appearance control />
     </main>
   );

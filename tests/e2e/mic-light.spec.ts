@@ -24,9 +24,9 @@ test('a "Mic on" light shows whenever the microphone is open; it closes when pau
   // playing opens it, and the first notes are not marked missed
   await page.getByLabel('BPM', { exact: true }).fill('240');
   await page.getByLabel('BPM', { exact: true }).blur();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(light).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(light).toHaveCount(0);
   await expect(page.locator('[data-mark="red"]')).toHaveCount(0);
   await openPractice(page, 'pitch');

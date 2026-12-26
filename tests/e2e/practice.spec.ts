@@ -17,7 +17,7 @@ test.describe('A. loop and speed trainer', () => {
 
     await page.getByLabel('BPM', { exact: true }).fill('240');
     await page.getByLabel('BPM', { exact: true }).blur();
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     // 2 bars at 240 BPM = 2 s per pass: watch for ~5 s, the counter must never leave bars 1-2
     const seen = new Set<string>();
     const t0 = Date.now();
@@ -79,7 +79,7 @@ test.describe('A. loop and speed trainer', () => {
     await page.getByLabel('Trainer step BPM').fill('20');
     await page.getByLabel('Trainer step BPM').blur();
     await page.getByRole('button', { name: 'Close practice tools' }).click();
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.getByTestId('pass-label')).toHaveText('Pass 1 · 200 → 240 BPM');
     await expect(page.getByTestId('pass-label')).toHaveText('Pass 2 · 220 → 240 BPM', { timeout: 6000 });
     await expect(page.getByTestId('pass-label')).toHaveText('Pass 3 · 240 → 240 BPM', { timeout: 6000 });

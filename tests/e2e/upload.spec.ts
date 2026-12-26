@@ -210,3 +210,46 @@ test('passcode: asked once, stored, wrong one gives a clear error and asks again
   await page.waitForURL(/\/score\//, { timeout: 30_000 });
   expect(sent[sent.length - 1]).toBe('swordfish');
 });
+
+/** A photo of four staves, drawn sharp or out of focus. */
+async function staffPhoto(page: Page, blur: number) {
+  const url = await page.evaluate((b) => {
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1600;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#eee'; x.fillRect(0, 0, 1200, 1600);
+    x.filter = b ? `blur(${b}px)` : 'none';
+    x.fillStyle = '#111';
+    for (let s = 0; s < 4; s++) {
+      for (let l = 0; l < 5; l++) x.fillRect(120, 200 + s * 260 + l * 16, 960, 2);
+      for (let n = 0; n < 12; n++) { x.beginPath(); x.ellipse(200 + n * 70, 200 + s * 260 + (n % 5) * 16, 10, 7, 0, 0, 7); x.fill(); x.fillRect(208 + n * 70, 150 + s * 260 + (n % 5) * 16, 2, 50); }
+    }
+    return c.toDataURL('image/jpeg', 0.92);
+  }, blur);
+  return { name: `page${blur}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') };
+}
+
+test('a blurred photo is questioned before a scan is used; a new photo takes its place', async ({ page }) => {
+  const seen = await stubOmr(page);
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(await staffPhoto(page, 6));
+  await page.getByRole('button', { name: 'Read 1 page' }).click();
+  await expect(page.getByTestId('blur-warning')).toContainText('This photo is blurred');
+  expect(seen).toHaveLength(0);
+  await page.getByTestId('retake-input').setInputFiles(await staffPhoto(page, 0));
+  await expect(page.getByTestId('blur-warning')).toBeHidden();
+  await expect(page.getByTestId('thumbs').locator('.thumb')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Read 1 page' }).click();
+  await expect(page.getByTestId('review')).toBeVisible();
+  expect(seen).toHaveLength(1);
+});
+
+test('a blurred photo can be read anyway', async ({ page }) => {
+  const seen = await stubOmr(page);
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(await staffPhoto(page, 6));
+  await page.getByRole('button', { name: 'Read 1 page' }).click();
+  await page.getByRole('button', { name: 'Read it anyway' }).click();
+  await expect(page.getByTestId('review')).toBeVisible();
+  expect(seen).toHaveLength(1);
+});

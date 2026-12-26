@@ -608,7 +608,7 @@ export default function ScorePage() {
     if (!partXml || !myPart) return undefined;
     const d = detectSourceInstrument(partXml);
     return d.id === source
-      ? `Detected from the music (${d.reason}). Change "Written for" if this part is for another instrument.`
+      ? `Detected from the music (${d.reason}). Wrong? Change "Written for".`
       : `The music looks like ${INSTRUMENTS[d.id].name} (${d.reason}), but you chose ${INSTRUMENTS[source].name}.`;
   }, [partXml, source]);
 
@@ -803,7 +803,7 @@ export default function ScorePage() {
               <button type="button" className="btn sm ghost" onClick={() => changeLoop(null)}>Exit loop</button>
             </div>
           )
-          : !loopHintSeen && derived && !derived.err && <p className="muted small loophint" data-testid="loop-hint">Tip: press and hold a bar to loop it (drag with a mouse). More loop tools are in Practice.</p>}
+          : null}
         {derived && !derived.err && (
           <div className="viewbar" data-testid="viewbar">
             <div className="seg-wrap">
@@ -811,7 +811,7 @@ export default function ScorePage() {
               <div className="seg" role="radiogroup" aria-label="View" data-testid="view-toggle">
                 <button type="button" role="radio" aria-checked={viewMode === 'full'} className={viewMode === 'full' ? 'on' : ''} onClick={() => changeView('full')}>Full sheet</button>
                 <button type="button" role="radio" aria-checked={viewMode === 'twobar'} className={viewMode === 'twobar' ? 'on' : ''} onClick={() => changeView('twobar')}>2 bars</button>
-                <button type="button" role="radio" aria-checked={viewMode === 'scroll'} className={viewMode === 'scroll' ? 'on' : ''} onClick={() => changeView('scroll')}>Continuous scroll</button>
+                <button type="button" role="radio" aria-checked={viewMode === 'scroll'} className={viewMode === 'scroll' ? 'on' : ''} onClick={() => changeView('scroll')} aria-label="Continuous scroll"><span className="wide">Continuous scroll</span><span className="narrow">Scroll</span></button>
               </div>
             </div>
             {/* the two bars always fill the screen: there is nothing to make bigger or smaller there */}
@@ -874,6 +874,7 @@ export default function ScorePage() {
             onError={setError}
           />
         )}
+        {!loopShown && !loopHintSeen && derived && !derived.err && <p className="muted small loophint" data-testid="loop-hint">Tip: press and hold a bar to loop it (drag with a mouse). More loop tools are in Practice.</p>}
         <p className="disclaimer">Reading is automatic and can make mistakes. Check the notes against your sheet.</p>
         <Downloads
           title={score.title}

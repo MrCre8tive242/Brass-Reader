@@ -193,6 +193,18 @@ export function evaluate(r: Extract<Reading, { kind: 'notation' | 'xml' }>): Eva
     flags.push({ bar: label, text: 'The scan could not read part of this bar.' });
     warnings.push(`${label === 'Pickup' ? 'The pickup bar' : `Bar ${label}`} may be incomplete (part of it could not be read).`);
   }));
+  // a "tie" between two different notes: a slur, or one of the notes was misread
+  for (const c of conv.curves) {
+    const part = r.score.parts[c.part];
+    const label = c.label === '0' ? 'Pickup' : c.label;
+    const text = `A curve joins ${c.from} and ${c.to}. It is shown as a slur. Check that both notes are right.`;
+    problems.push({
+      part: many ? part?.name || `part ${c.part + 1}` : undefined, label: c.label, raw: part?.bars[c.bar]?.raw,
+      what: `${c.from} is tied (~) to ${c.to}, but a tie only joins two notes on the same line or space. Either one of the two pitches is wrong, or the curve is a slur: then write it with ( and )`,
+    });
+    flags.push({ bar: label, text });
+    warnings.push(`${label === 'Pickup' ? 'Pickup bar' : `Bar ${label}`}: ${text}`);
+  }
   for (const n of r.score.notes) {
     const label = n.bar === '0' ? 'Pickup' : n.bar;
     flags.push({ bar: label, text: n.text });

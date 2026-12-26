@@ -81,6 +81,144 @@ export function grayToRgba(g: Gray, rgba: Uint8ClampedArray): void {
   for (let i = 0, j = 0; i < g.data.length; i++, j += 4) { const v = g.data[i]; rgba[j] = v; rgba[j + 1] = v; rgba[j + 2] = v; rgba[j + 3] = 255; }
 }
 
+/** Largest tilt that is corrected, in degrees. Anything beyond is a page that lies sideways or a picture of something else. */
+export const MAX_TILT = 8;
+
+/**
+ * How far the staff lines are tilted, in degrees (positive = they drop towards the right). 0 when the page is
+ * straight or when no direction clearly wins (no staff lines, a very curved page).
+ *
+ * Staff lines are the longest straight ink on the page: seen along their own direction, the ink piles up in few rows.
+ * So the dark pixels are projected along every candidate angle, and the one with the sharpest rows is the tilt.
+ */
+export function estimateTilt(g: Gray, dark = 140): number {
+  const { w, h, data } = g;
+  // about 900 px across is enough to measure a tenth of a degree
+  const step = Math.max(1, Math.round(w / 900));
+  const xs: number[] = [], ys: number[] = [];
+  const mx = Math.round(w * 0.04), my = Math.round(h * 0.03); // the page edge and the table are not music
+  for (let y = my; y < h - my; y++) for (let x = mx; x < w - mx; x += step) if (data[y * w + x] < dark) { xs.push(x); ys.push(y); }
+  const total = xs.length;
+  if (total < 400) return 0;
+  const every = Math.max(1, Math.floor(total / 60_000));
+  const cx = w / 2;
+  const reach = Math.ceil(Math.tan((MAX_TILT * Math.PI) / 180) * cx) + 2;
+  const bins = Math.ceil((h + 2 * reach) / step) + 2;
+  const hist = new Float64Array(bins);
+  const score = (deg: number) => {
+    const t = Math.tan((deg * Math.PI) / 180);
+    hist.fill(0);
+    for (let i = 0; i < total; i += every) hist[Math.round((ys[i] - (xs[i] - cx) * t + reach) / step)]++;
+    let sum = 0;
+    for (let i = 1; i < bins; i++) { const d = hist[i] - hist[i - 1]; sum += d * d; }
+    return sum;
+  };
+  const straight = score(0);
+  let best = 0, bestScore = straight;
+  const search = (from: number, to: number, by: number) => {
+    for (let a = from; a <= to + 1e-9; a += by) { const v = score(a); if (v > bestScore) { bestScore = v; best = a; } }
+  };
+  search(-MAX_TILT, MAX_TILT, 0.25);
+  const near = best;
+  search(near - 0.25, near + 0.25, 0.05);
+  if (Math.abs(best) < 0.2 || Math.abs(best) > MAX_TILT - 0.2 || bestScore < straight * 1.15) return 0;
+  return Math.round(best * 100) / 100;
+}
+
+/**
+ * How crisp the ink is, 0 to 1, on a page whose lighting was evened out: how much of the step from paper to ink
+ * happens between two neighbouring pixels, at the sharpest edges. A sharp photo is above 0.5; one that is out of
+ * focus or moved spreads every edge over many pixels. Measured up and down, which is where staff lines have edges.
+ */
+export function sharpness(g: Gray): number {
+  const { w, h, data } = g;
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let y = 1; y < h; y++) for (let x = 0, i = y * w; x < w; x += 2, i += 2) {
+    const d = Math.abs(data[i] - data[i - w]);
+    if (d > 8) { hist[d]++; n++; }
+  }
+  if (n < 200) return 1; // hardly any ink: nothing to judge
+  return percentile(hist, n, 0.9) / 255;
+}
+
+/** Which cells of a photo show the table or stand around the paper (1) and not the paper itself (0). */
+export interface Surround { cells: Uint8Array; T: number; gw: number; gh: number }
+
+/**
+ * Find the dark surroundings of the paper on the photo as taken (before the lighting is evened out, which brightens
+ * a table too). Only used to look for the gaps between systems: the picture that is sent keeps every pixel. Null if
+ * the paper fills the picture, or if paper and surroundings cannot be told apart clearly.
+ */
+export function findSurround(raw: Gray): Surround | null {
+  const { w, h, data } = raw;
+  const T = Math.max(8, Math.round(w / 60));
+  const gw = Math.ceil(w / T), gh = Math.ceil(h / T);
+  const bright = new Uint8Array(gw * gh); // paper brightness of the cell: a high percentile ignores the ink
+  const hist = new Uint32Array(256);
+  for (let ty = 0; ty < gh; ty++) for (let tx = 0; tx < gw; tx++) {
+    hist.fill(0);
+    const x1 = Math.min(w, (tx + 1) * T), y1 = Math.min(h, (ty + 1) * T);
+    let n = 0;
+    for (let y = ty * T; y < y1; y += 2) for (let x = tx * T; x < x1; x += 2) { hist[data[y * w + x]]++; n++; }
+    bright[ty * gw + tx] = percentile(hist, n, 0.85);
+  }
+  // the split into two groups of cells that are most different from each other (Otsu)
+  hist.fill(0);
+  let sumAll = 0;
+  for (const v of bright) { hist[v]++; sumAll += v; }
+  let n0 = 0, sum0 = 0, cut = 0, bestVar = 0, lo = 0, hi = 0;
+  for (let v = 0; v < 255; v++) {
+    n0 += hist[v]; sum0 += v * hist[v];
+    const n1 = bright.length - n0;
+    if (!n0 || !n1) continue;
+    const m0 = sum0 / n0, m1 = (sumAll - sum0) / n1;
+    const between = n0 * n1 * (m1 - m0) ** 2;
+    if (between > bestVar) { bestVar = between; cut = v; lo = m0; hi = m1; }
+  }
+  if (hi < lo * 1.5) return null; // one evenly lit page
+  // follow the dark cells inwards from the edges of the photo: a shadow in the middle of the page is still paper
+  const cells = new Uint8Array(gw * gh);
+  const todo: number[] = [];
+  const visit = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= gw || y >= gh) return;
+    const i = y * gw + x;
+    if (bright[i] <= cut && !cells[i]) { cells[i] = 1; todo.push(i); }
+  };
+  for (let x = 0; x < gw; x++) { visit(x, 0); visit(x, gh - 1); }
+  for (let y = 0; y < gh; y++) { visit(0, y); visit(gw - 1, y); }
+  let count = todo.length;
+  while (todo.length) {
+    const i = todo.pop()!, x = i % gw, y = (i - x) / gw, before = todo.length;
+    visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1);
+    count += todo.length - before;
+  }
+  return count && count < cells.length * 0.7 ? { cells, T, gw, gh } : null;
+}
+
+/** The page with its surroundings painted white. `tilt` = degrees the picture was turned back after `s` was measured. */
+export function hideSurround(g: Gray, s: Surround | null, tilt = 0): Gray {
+  if (!s) return g;
+  const { w, h } = g;
+  const { cells, T, gw, gh } = s;
+  const out = new Uint8ClampedArray(g.data);
+  const a = (tilt * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const RIM = 2; // the paper's edge casts a shadow and fades into the dark
+  for (let ty = 0; ty < gh; ty++) for (let tx = 0; tx < gw; tx++) {
+    // where this cell was in the photo as taken
+    const dx = (tx + 0.5) * T - w / 2, dy = (ty + 0.5) * T - h / 2;
+    const cx = Math.floor((dx * cos - dy * sin + w / 2) / T), cy = Math.floor((dx * sin + dy * cos + h / 2) / T);
+    let hide = false;
+    for (let y = cy - RIM; y <= cy + RIM && !hide; y++) for (let x = cx - RIM; x <= cx + RIM; x++) {
+      if (x < 0 || y < 0 || x >= gw || y >= gh ? tilt !== 0 : cells[y * gw + x]) { hide = true; break; }
+    }
+    if (!hide) continue;
+    const x0 = tx * T, x1 = Math.min(w, x0 + T), y1 = Math.min(h, (ty + 1) * T);
+    for (let y = ty * T; y < y1; y++) out.fill(255, y * w + x0, y * w + x1);
+  }
+  return { data: out, w, h };
+}
+
 /**
  * Share of dark pixels in every row (0..1). Columns that are dark almost from top to bottom (the table or
  * background beside the page) are left out, so a photo that shows more than the page still has blank rows.
@@ -148,7 +286,7 @@ export const MAX_STRIPS = 4;
  * bands that are too small to be a staff (a title, a page number) are not systems of their own: they stay with
  * the neighbouring system, so a title is never cut off from the music or sent as a strip by itself.
  */
-export function planStrips(profile: Float32Array, opts: { blank?: number; minBand?: number; perStrip?: number; maxStrips?: number } = {}): number[] {
+export function planStrips(profile: Float32Array, opts: { lines?: Float32Array; blank?: number; minBand?: number; perStrip?: number; maxStrips?: number } = {}): number[] {
   const h = profile.length;
   const blank = opts.blank ?? 0.0006;
   // blank runs strictly between ink (ignore the empty margin at the top and bottom of the page)
@@ -185,8 +323,10 @@ export function planStrips(profile: Float32Array, opts: { blank?: number; minBan
     gaps.splice(worst, 1);
   }
   // a band without a staff line (a row inked across most of the width) is text (title, composer, tempo mark):
-  // it goes with the system below it (or above it, at the bottom of the page), never as a strip of its own
-  const hasStaff = (b: { a: number; b: number }) => { for (let y = b.a; y < b.b; y++) if (profile[y] >= 0.45) return true; return false; };
+  // it goes with the system below it (or above it, at the bottom of the page), never as a strip of its own.
+  // `lines` is the same profile taken with a lighter idea of ink: in a photo a thin staff line is grey, not black
+  const lines = opts.lines ?? profile;
+  const hasStaff = (b: { a: number; b: number }) => { for (let y = b.a; y < b.b; y++) if (lines[y] >= 0.45) return true; return false; };
   if (bands.some(hasStaff)) {
     for (let i = 0; i < bands.length && bands.length > 1;) {
       if (hasStaff(bands[i])) { i++; continue; }

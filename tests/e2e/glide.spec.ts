@@ -28,7 +28,7 @@ function check(s: { x: number; bar: string }[]) {
 
 test('full sheet: the moving line glides between notes', async ({ page }) => {
   await openScore(page);
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(300);
   check(await sample(page, 'img[id^="cursorImg"]'));
 });
@@ -37,7 +37,7 @@ test('2 bars: the moving line glides between notes', async ({ page }) => {
   await openScore(page);
   await page.getByRole('radio', { name: '2 bars' }).click();
   await expect(page.getByTestId('twobar')).toBeVisible();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(300);
   check(await sample(page, '[data-testid="tb-cursor"]'));
 });

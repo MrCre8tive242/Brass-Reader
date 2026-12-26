@@ -242,7 +242,7 @@ test('click and count-in are remembered; the sound status is shown; the printed 
   await expect(page.getByLabel('Count-in')).toBeChecked();
   // with count-in on, the bar counter waits one bar (4 beats at 132 = 1.8 s) before it moves
   await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(1200);
   await expect(page.getByTestId('bar-counter')).toHaveText('Bar 1 / 2');
   await expect(page.getByTestId('bar-counter')).toHaveText('Bar 2 / 2', { timeout: 6000 });
@@ -280,7 +280,7 @@ test('long score: 160 bars draw in reasonable time and playback stays smooth', a
     };
     requestAnimationFrame(frame);
   });
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(5000);
   const f = await page.evaluate(() => (window as unknown as { __f: { n: number; long: number; off: number } }).__f);
   await page.getByRole('button', { name: 'Pause' }).click();

@@ -39,8 +39,8 @@ test('repeats and endings: audio order + cursor jumps back and stays in the bar'
   await page.getByLabel('BPM').fill('240');
   await page.getByLabel('BPM').blur();
   await startRecording(page);
-  await page.getByRole('button', { name: 'Play' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
   const rec = await readRec(page);
   const seq = rec.bars.filter((b) => /^Bar/.test(b)).map((b) => b.replace(/ \/ \d+/, '').replace('Bar ', ''));
   expect(seq.slice(0, 8).join(',')).toBe('1,2,3,1,2,4,5,1'); // ends by resetting to bar 1
@@ -253,14 +253,14 @@ test('Space on a checkbox or input does not toggle playback; Space elsewhere doe
   await page.getByLabel('Click').focus();
   await page.keyboard.press('Space');
   await expect(page.getByLabel('Click')).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByLabel('Count-in').focus();
   await page.keyboard.press('Space');
   await expect(page.getByLabel('Count-in')).toBeChecked();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByLabel('BPM').focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.locator('body').click({ position: { x: 5, y: 400 } });
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
