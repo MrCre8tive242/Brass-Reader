@@ -60,6 +60,7 @@ Open only the section you need. Where things stand and what is next: `HANDOFF.md
 - `upgradeGroove` fills in empty rows for instruments added after a pattern was saved.
 
 ## Docs
+- `LAUNCH_PLAN.md`: accounts, payments, scan costs and limits (proposal). Kept out of the repo while it is public; the user has the file.
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.
 
@@ -85,7 +86,7 @@ Open only the section you need. Where things stand and what is next: `HANDOFF.md
 - `npm run build`
 
 ## Waiting on the user (untested here)
-- Re-scan "Juicy Suzzi": the trumpet page (is bar 18 still flagged? which other bars are?) and the baritone page (a dense bass-clef page) with the new strip reading. Before: 70 s and 8 "not sure" bars, mostly chords, plus bars 24–25 hidden by a "101%" zoom bubble in the screenshot.
+- The baritone page of "Juicy Suzzi" (a dense bass-clef page) with the new strip reading. Before: 70 s and 8 "not sure" bars, mostly chords. (The 26 Dec re-scan came back clean and the user checked it; it looks like the trumpet page.)
 - On a real iPhone: video saves to Photos/WhatsApp; the smooth line and the side-by-side 2-bar view on a phone.
 - Real drummers, how the synth kit sounds, pitch check with real horns, and alternate fingerings (needs a teacher).
 
