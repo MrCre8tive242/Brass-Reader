@@ -46,21 +46,21 @@ test.describe('D2. starter kit', () => {
     expect(errs).toEqual([]);
   });
 
-  test('the built-in Ooogway groove: in the Percussion list, copies as written, and loops under the score', async ({ page }) => {
+  test('the built-in Junkanoo Percussion groove: in the Percussion list, copies as written, and loops under the score', async ({ page }) => {
     const errs = collectConsoleErrors(page);
     await openDrone(page, 'kito');
     await openStudio(page);
-    await page.getByRole('button', { name: 'Play Ooogway', exact: true }).click();
-    await page.getByRole('button', { name: 'Stop Ooogway', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit a copy of Ooogway', exact: true }).click();
+    await page.getByRole('button', { name: 'Play Junkanoo Percussion', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop Junkanoo Percussion', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit a copy of Junkanoo Percussion', exact: true }).click();
     await expect(page.getByLabel('Preview tempo BPM')).toHaveValue('132');
     for (const name of ['Cowbell high step 10: on', 'Finger cymbals step 4: on', 'Wood blocks step 3: on', 'Maracas step 3: on', 'Deep bass drum step 6: on', 'Deep bass drum step 7: empty']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
     await page.getByRole('button', { name: 'Back to grooves' }).click();
     await page.getByRole('button', { name: 'Close grooves' }).click();
-    await page.getByLabel('Groove', { exact: true }).selectOption({ label: 'Ooogway' });
-    await expect(page.getByTestId('status-drums')).toHaveText('Ooogway');
+    await page.getByLabel('Groove', { exact: true }).selectOption({ label: 'Junkanoo Percussion' });
+    await expect(page.getByTestId('status-drums')).toHaveText('Junkanoo Percussion');
     await expect(page.getByTestId('drums-starter-label')).toHaveCount(0);
     await expect(page.getByLabel('Percussion on')).toBeChecked();
     expect(errs).toEqual([]);
