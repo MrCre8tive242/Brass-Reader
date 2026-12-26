@@ -1,6 +1,6 @@
 from kit import *
 FRAME = dict(center=(46.5, 0, 2.6), width=137, height=60.2, yaw=12, pitch=4)
-TRAVEL = 42.0            # drawn a little shorter than a real 7th position (about 55 cm) so that it fits the frame
+TRAVEL = 40.0            # drawn a little shorter than a real 7th position (about 55 cm) so that it fits the frame
 A = .82                  # tube radius
 YS = -3.0                # the slide, on the player's right
 
@@ -19,7 +19,7 @@ def body():
     m = 'brass'
     # mouthpiece, inner slide tubes, the hand grip
     mouthpiece(-7.4, 0, YS, 1.28)
-    tube([(2.6, YS, 0), (64, YS, 0)], A * .80, 'silver'); tube([(17, YS, -9), (64, YS, -9)], A * .80, 'silver')
+    tube([(2.6, YS, 0), (69.8, YS, 0)], A * .80, 'silver'); tube([(17, YS, -9), (69.8, YS, -9)], A * .80, 'silver')
     lathe([(0, .8), (0, 1.05), (3.2, 1.05), (3.4, 1.35), (5.2, 1.35), (5.4, 1.0)], (2.2, YS, 0), (1, 0, 0), m)
     for z in (0, -9.0): lathe([(0, A), (0, A * 1.35), (.4, A * 1.45), (4.8, A * 1.45), (5.2, A * 1.3), (5.2, A * .8)], (18.4, YS, z), (1, 0, 0), m)
     rod((20.6, YS, -.6), (20.6, YS, -8.4), .5, m)
