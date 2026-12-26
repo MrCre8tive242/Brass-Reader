@@ -123,9 +123,9 @@ describe('step grid', () => {
     for (const k of ['bass', 'lead', 'cowHi', 'cowLo', 'whistle']) expect(at(k)).toEqual([]);
     expect(starterGroove('starter-a')!.traditional).toBeUndefined();
   });
-  it('the built-in Ooogway groove: the percussion staves of the score, tied notes struck once', () => {
+  it('the built-in Junkanoo Percussion groove: the percussion staves of the score, tied notes struck once', () => {
     const g = starterGroove('ooogway')!;
-    expect([g.name, g.traditional, g.starter, g.bpm]).toEqual(['Ooogway', true, true, 132]);
+    expect([g.name, g.traditional, g.starter, g.bpm]).toEqual(['Junkanoo Percussion', true, true, 132]);
     const at = (inst: string) => grooveBarHits(g, 0).filter((h) => h.inst === inst).map((h) => h.timeQ * 4);
     expect(at('cowHi')).toEqual([9, 11, 14]);
     expect(at('fingerCym')).toEqual([0, 3, 4, 6, 7, 8, 9, 11, 12, 14, 15]);

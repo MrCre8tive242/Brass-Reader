@@ -53,7 +53,7 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 
 ### Percussion (Dec 2026)
 - The practice section "Drums" is now called **Percussion** everywhere on screen. Code names, test ids and saved settings still say `drums`.
-- Built-in groove **Ooogway** (`STARTERS` in `lib/groove.ts`): the percussion staves of the player's score of that name, 132 BPM, one bar (its two bars are the same). Tied notes are struck once, so the bass drum hits steps 1, 6, 9 and 14.
+- Built-in groove **Junkanoo Percussion** (id `ooogway`, kept because songs are saved with it; `STARTERS` in `lib/groove.ts`): the percussion staves of one of the player's scores, 132 BPM, one bar (its two bars are the same). Tied notes are struck once, so the bass drum hits steps 1, 6, 9 and 14.
 - New synthesized sounds in `lib/kitSynth.ts`: `fingerCym`, `woodBlock`, `maracas`. Balanced by measurement only; the player has not judged them by ear yet.
 - `upgradeGroove` fills in empty rows for instruments added after a pattern was saved.
 

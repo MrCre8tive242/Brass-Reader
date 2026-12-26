@@ -296,7 +296,7 @@ function tumTum(f0: number, peak: number, tier: Tier, take: number, rate: number
   return finish(y, rate, peak * TIER_VEL[tier]);
 }
 
-// ---------- the hand percussion of the Ooogway groove ----------
+// ---------- the hand percussion of the Junkanoo Percussion groove ----------
 
 /** Finger cymbals: two small thick brass discs touched together, a high clear "ting" that shimmers because the discs are never quite the same size. */
 function fingerCymbals(tier: Tier, take: number, rate: number): Float32Array {

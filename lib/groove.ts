@@ -18,7 +18,7 @@ export const KIT_INSTS: { id: KitInst; label: string; gm: number }[] = [
   { id: 'tumHi', label: 'Tum tum high', gm: 63 },
   { id: 'tumLo', label: 'Tum tum low', gm: 64 },
   { id: 'tumMid', label: 'Tum tum middle', gm: 62 },
-  // the hand percussion of the Ooogway groove (General MIDI has no finger cymbals: the open triangle is the nearest)
+  // the hand percussion of the Junkanoo Percussion groove (General MIDI has no finger cymbals: the open triangle is the nearest)
   { id: 'fingerCym', label: 'Finger cymbals', gm: 81 },
   { id: 'woodBlock', label: 'Wood blocks', gm: 76 },
   { id: 'maracas', label: 'Maracas', gm: 70 },
@@ -110,9 +110,10 @@ export const STARTERS: { id: string; name: string; pattern: KitPattern; traditio
     }),
   },
   {
-    // the percussion staves of the player's score "Ooogway" (its two bars are the same), as written, at 132 BPM.
+    // the percussion staves of one of the player's scores (its two bars are the same), as written, at 132 BPM.
     // A tied note is held, not struck again: the bass drum sounds on the second sixteenth of beats 2 and 4.
-    id: 'ooogway', name: 'Ooogway', traditional: true, bpm: 132,
+    // The id is the groove's first name: songs already set to it are stored with it, so it stays.
+    id: 'ooogway', name: 'Junkanoo Percussion', traditional: true, bpm: 132,
     pattern: named({
       cowHi: '.........x.x..x.',
       fingerCym: 'x..xx.xxxx.xx.xx',
