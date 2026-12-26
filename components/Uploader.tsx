@@ -52,6 +52,8 @@ export default function Uploader({ addTo }: { addTo?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
+  /** Pages whose photo is too blurred to trust: asked about before a scan is spent. */
+  const [blurry, setBlurry] = useState<number[]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const [checking, setChecking] = useState<{ label: string; measure: number } | null>(null);
   const [history, setHistory] = useState<Review[]>([]);
@@ -121,7 +123,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       return;
     }
     if (xml) { void openXmlFile(xml); return; }
-    setError(null); setReview(null);
+    setError(null); setReview(null); setBlurry([]);
     const next: Item[] = files.map((file) => {
       const url = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
       if (url) urls.current.push(url);
@@ -130,9 +132,21 @@ export default function Uploader({ addTo }: { addTo?: string }) {
     setItems((cur) => [...cur, ...next]);
   }
 
+  /** Put a new photo in the place of a blurred one. */
+  function retake(page: number, list: FileList | null) {
+    const file = list?.[0];
+    if (!file) return;
+    // a page number counts PDF pages too, so only a pile of single photos says which photo it was
+    if (!items.every((it) => it.url) || !items[page]) { addFiles(list); return; }
+    const url = URL.createObjectURL(file);
+    urls.current.push(url);
+    setBlurry([]); setError(null); setReview(null);
+    setItems((cur) => cur.map((it, i) => (i === page ? { key: `f${keyCounter++}`, file, url, rotate: 0 } : it)));
+  }
+
   // any change to the pages makes an earlier reading stale
   function move(i: number, d: number) {
-    setReview(null);
+    setReview(null); setBlurry([]);
     setItems((cur) => {
       const j = i + d;
       if (j < 0 || j >= cur.length) return cur;
@@ -141,11 +155,11 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       return copy;
     });
   }
-  const rotate = (key: string) => { setReview(null); setItems((cur) => cur.map((x) => (x.key === key ? { ...x, rotate: (x.rotate + 1) % 4 } : x))); };
-  const remove = (key: string) => { setItems((c) => c.filter((x) => x.key !== key)); setReview(null); };
+  const rotate = (key: string) => { setReview(null); setBlurry([]); setItems((cur) => cur.map((x) => (x.key === key ? { ...x, rotate: (x.rotate + 1) % 4 } : x))); };
+  const remove = (key: string) => { setItems((c) => c.filter((x) => x.key !== key)); setReview(null); setBlurry([]); };
 
-  async function read(engine: 'auto' | 'audiveris' = 'auto') {
-    setError(null); setReview(null); setApplied(null); setHistory([]);
+  async function read(engine: 'auto' | 'audiveris' = 'auto', blurredToo = false) {
+    setError(null); setBlurry([]); setReview(null); setApplied(null); setHistory([]);
     if (caps?.passcode && !hasStored) {
       if (!passcode.trim()) { setError({ message: 'Enter the passcode first.', code: 'unauthorized' }); return; }
       setPasscode(passcode.trim()); setHasStored(true);
@@ -154,6 +168,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
       setBusy('Preparing the pages…');
       const p = await prepareFiles(scanFiles, setBusy);
       if (p.kind === 'musicxml') { await save(p.xml, titleFromName(items[0].file.name), 'musicxml'); return; }
+      if (p.blurred.length > 0 && !blurredToo) { setBlurry(p.blurred); setBusy(null); return; }
       const several = p.images.length >= 2 && p.images.length <= 8 && !partHint.trim();
       setBusy(engine === 'audiveris' ? 'Reading with the free reader…' : several ? `Reading ${p.images.length} parts of the page at once…` : 'Reading the music…');
       const hints = { instrument: source === 'auto' ? undefined : source, part: partHint.trim() || undefined };
@@ -310,7 +325,7 @@ export default function Uploader({ addTo }: { addTo?: string }) {
             <input type="checkbox" disabled={!!busy} checked={doubleCheck} onChange={e => setDoubleCheck(e.target.checked)} />
             Double-check notes and bar counts (one extra scan with the main reader)
           </label>}
-          {!review && (
+          {!review && blurry.length === 0 && (
             <button type="button" className="btn primary big" disabled={!!busy} onClick={() => read('auto')}>
               {hasPdfOnly ? 'Read PDF' : `Read ${items.length} page${items.length > 1 ? 's' : ''}`}
             </button>
@@ -324,6 +339,20 @@ export default function Uploader({ addTo }: { addTo?: string }) {
           <span className="spinner" aria-hidden />
           <span>{busy}{elapsed >= 3 ? ` ${elapsed} s` : ''}</span>
           {busy.startsWith('Reading') && !busy.includes('free reader') && <span className="muted small">Usually 20 to 60 seconds. Keep this screen open.</span>}
+        </div>
+      )}
+      {blurry.length > 0 && !busy && (
+        <div className="warn" role="alert" data-testid="blur-warning">
+          <strong>{items.length === 1 ? 'This photo is blurred' : blurry.length === 1 ? `Page ${blurry[0]} is blurred` : `Pages ${blurry.join(', ')} are blurred`}</strong>
+          <p className="small">Notes, ties and slurs are easily misread on a blurred photo. Hold the phone still above the sheet, tap the music to focus, then take it again. No scan has been used yet.</p>
+          <div className="row">
+            <label className="btn primary">
+              <CameraIcon size={20} /> Take it again
+              <input className="sr-only" type="file" accept="image/*" capture="environment" data-testid="retake-input"
+                onChange={(e) => { retake(blurry[0] - 1, e.target.files); e.target.value = ''; }} />
+            </label>
+            <button type="button" className="btn" onClick={() => read('auto', true)}>Read it anyway</button>
+          </div>
         </div>
       )}
       {error && (

@@ -53,7 +53,7 @@ test.describe('when the device is full', () => {
     // more settings: no second message on top, no error
     await openPractice(page, 'drums');
     await page.getByLabel('Groove', { exact: true }).selectOption({ index: 1 });
-    await expect(page.getByLabel('Drums on')).toBeChecked();
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
     await expect(page.getByTestId('toast')).toHaveCount(1);
     expect(errs).toEqual([]);
   });
@@ -67,8 +67,8 @@ test.describe('when the device is full', () => {
     await page.getByRole('button', { name: 'Close practice tools' }).click();
     await page.getByLabel('BPM', { exact: true }).fill('240');
     await page.getByLabel('BPM', { exact: true }).blur();
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
     await openPractice(page, 'record');
     await expect(page.getByRole('alert').filter({ hasText: 'no room left on this device to keep the take' })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('no-takes')).toBeVisible();
@@ -109,7 +109,7 @@ test('leaving the score with everything running lets go of the microphone, the s
   await page.getByRole('button', { name: 'Start pitch check' }).click();
   await expect(page.getByTestId('pitch-heard')).toContainText('Hearing', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Close practice tools' }).click();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(1200);
   const during = await page.evaluate(() => {
     const w = window as unknown as { __ctxs: AudioContext[]; __streams: MediaStream[]; __intervals: () => number; __brDrumLog: unknown[]; __brPreviewLog: unknown[] };

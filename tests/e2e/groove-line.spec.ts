@@ -30,7 +30,7 @@ test('a quiet, human drum line: tempo to the count-in octave, half/double, more/
   await openDrone(page, 'gl1');
   await openPractice(page, 'drums');
   await page.getByRole('button', { name: 'Grooves…' }).click();
-  await page.getByRole('button', { name: 'Record your drum line' }).click();
+  await page.getByRole('button', { name: 'Record your percussion' }).click();
   await page.getByLabel('Click tempo').fill(String(BPM));
   await page.getByLabel('Click tempo').blur();
   await page.getByRole('button', { name: 'Start recording' }).click();

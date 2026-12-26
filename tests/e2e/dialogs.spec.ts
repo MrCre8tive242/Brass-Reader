@@ -27,7 +27,7 @@ test.describe('keyboard: Space keeps its job on controls', () => {
     await expect(page.getByTestId('status-loop')).toHaveText('Bars 1–2');
     await expect(page.getByTestId('practice-sheet').getByRole('link', { name: /Loop/ })).toHaveClass(/live/);
     await page.getByRole('button', { name: 'Close practice tools' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   });
 });
 
@@ -62,26 +62,24 @@ test.describe('the practice drawer is a real dialog', () => {
     expect(errs).toEqual([]);
   });
 
-  test('Ask is first, then Loop (both open), and a section chip opens and shows another one', async ({ page }) => {
+  test('the horn guide and bar editor come first, then Ask and Loop (both open), and a section chip opens and shows another one', async ({ page }) => {
     await openScore(page, 'scale.musicxml', 'dlg2');
     await openPractice(page);
-    const titles = await sheet(page).locator('.psec > summary').allTextContents();
-    expect(titles[0]).toMatch(/Ask/);
     // in the order a rehearsal uses them
-    expect((await sheet(page).locator('.psec-title').allTextContents()).map((t) => t.split(' ')[0])).toEqual(['Ask', 'Loop', 'Drums', 'Pitch', 'Record', 'Band', 'Fingerings', 'Range']);
+    expect((await sheet(page).locator('.psec-title').allTextContents()).map((t) => t.split(' ')[0])).toEqual(['Trumpet', 'Edit', 'Ask', 'Loop', 'Percussion', 'Pitch', 'Record', 'Band', 'Fingerings', 'Range']);
     await expect(page.getByTestId('sec-ask')).toHaveAttribute('open', '');
     await expect(page.getByTestId('sec-loop')).toHaveAttribute('open', '');
-    await sheet(page).getByRole('link', { name: 'Drums' }).click();
+    await sheet(page).getByRole('link', { name: 'Percussion' }).click();
     await expect(page.getByTestId('sec-drums')).toHaveAttribute('open', '');
     await expect(page.getByLabel('Groove', { exact: true })).toBeInViewport();
     // nothing to set until a groove is chosen; then its controls appear and the header names it
     await expect(page.getByTestId('status-drums')).toHaveText('None');
-    await expect(page.getByLabel('Drums on')).toHaveCount(0);
+    await expect(page.getByLabel('Percussion on')).toHaveCount(0);
     await expect(page.getByTestId('drums-none')).toBeVisible();
     await page.getByLabel('Groove', { exact: true }).selectOption({ label: 'Starter B · Interlock (starter, not traditional)' });
-    await expect(page.getByLabel('Drums on')).toBeChecked();
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
     await expect(page.getByTestId('status-drums')).toHaveText('B · Interlock');
-    await page.getByLabel('Drums on').uncheck();
+    await page.getByLabel('Percussion on').uncheck();
     await expect(page.getByTestId('status-drums')).toHaveText('B · Interlock · muted');
   });
 

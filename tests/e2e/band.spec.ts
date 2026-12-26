@@ -50,7 +50,7 @@ test.describe('B. ensemble', () => {
 
     // plays with both parts and the cursor moves
     await page.getByRole('button', { name: 'Close practice tools' }).click();
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.getByTestId('bar-counter')).toHaveText('Bar 2 / 2', { timeout: 8000 });
     expect(errs).toEqual([]);
   });
@@ -102,7 +102,7 @@ test.describe('B. ensemble', () => {
     await page.getByRole('button', { name: 'Close practice tools' }).click();
     await page.getByLabel('BPM').fill('240');
     await page.getByLabel('BPM').blur();
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.getByTestId('bar-counter')).toHaveText('Bar 4 / 4', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Pause' }).click().catch(() => {});
   });

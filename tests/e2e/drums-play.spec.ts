@@ -77,7 +77,7 @@ test.describe('D3. drums under the score', () => {
   test('the choice is kept for the score; no groove or switched off means no hits', async ({ page }) => {
     await openDrone(page, 'dp2');
     await chooseGroove(page, 'Starter B · Interlock (starter, not traditional)');
-    await page.getByLabel('Drums on').uncheck();
+    await page.getByLabel('Percussion on').uncheck();
     await closeDrawer(page);
     await setBpm(page, 240);
     await clearLog(page);
@@ -87,7 +87,7 @@ test.describe('D3. drums under the score', () => {
     await page.getByRole('button', { name: 'Pause' }).click();
     // switch on mid-way: they come in
     await openPractice(page, 'drums');
-    await page.getByLabel('Drums on').check();
+    await page.getByLabel('Percussion on').check();
     await closeDrawer(page);
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(800);
@@ -98,7 +98,7 @@ test.describe('D3. drums under the score', () => {
     await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0', { timeout: 30_000 });
     await openPractice(page, 'drums');
     await expect(page.getByLabel('Groove', { exact: true })).toHaveValue('starter-b');
-    await expect(page.getByLabel('Drums on')).toBeChecked();
+    await expect(page.getByLabel('Percussion on')).toBeChecked();
     // None
     await page.getByLabel('Groove', { exact: true }).selectOption('');
     await closeDrawer(page);
@@ -149,7 +149,7 @@ test.describe('D3. drums under the score', () => {
   test('MIDI download can carry a drum track on channel 10', async ({ page }) => {
     await openDrone(page, 'dp5');
     await chooseGroove(page, /Starter A/);
-    await page.getByLabel('Drum track in MIDI').check();
+    await page.getByLabel('Percussion track in MIDI').check();
     await closeDrawer(page);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download MIDI' }).click()]);
     const m = new Midi(fs.readFileSync(await dl.path()));
@@ -158,7 +158,7 @@ test.describe('D3. drums under the score', () => {
     expect(new Set(drums.notes.map((n) => n.midi))).toEqual(new Set([36, 47, 56, 72]));
     // and without it, no drum track
     await openPractice(page, 'drums');
-    await page.getByLabel('Drum track in MIDI').uncheck();
+    await page.getByLabel('Percussion track in MIDI').uncheck();
     await closeDrawer(page);
     const [dl2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download MIDI' }).click()]);
     expect(new Midi(fs.readFileSync(await dl2.path())).tracks.some((t) => t.channel === 9)).toBe(false);
@@ -169,7 +169,7 @@ test.describe('D3. drums under the score', () => {
     await openDrone(page, 'dp6');
     await openPractice(page, 'drums');
     await page.getByRole('button', { name: 'Grooves…' }).click();
-    await page.getByRole('button', { name: 'Record your drum line' }).click();
+    await page.getByRole('button', { name: 'Record your percussion' }).click();
     await page.getByLabel('Click tempo').fill('240');
     await page.getByLabel('Click tempo').blur();
     await page.getByRole('button', { name: 'Start recording' }).click();

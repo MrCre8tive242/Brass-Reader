@@ -6,7 +6,7 @@ Reading is automatic and can make mistakes. Always check the notes against your 
 
 ## Using it at rehearsal
 
-Tap **Try a sample** to play an eight-bar practice tune with fingerings and the Junkanoo drum groove. **Continue practice** reopens your last saved tune at the bar you reached, using your last set tempo.
+Tap **Try a sample** to play an eight-bar practice tune with fingerings and the Junkanoo percussion. **Continue practice** reopens your last saved tune at the bar you reached, using your last set tempo.
 
 1. **Add the music.** Tap **Take a photo** (or **Photos or PDF** for pictures you already have, up to 6 pages). Lay the page flat in good light, fill the frame, and hold the phone straight above it. One page per photo. If a photo comes out sideways, tap the round arrow on it. Put the pages in order with the arrows under them.
 2. **Say what it is written for** if you know (for example Trombone). If you leave it on "Detect from the music", treble clef is taken as Bb trumpet and bass clef as trombone. If the page is a score with several instruments, open "The page shows several instruments" and type the name of your part.
@@ -41,7 +41,7 @@ Everything you read is kept in **Your music** on that phone or computer, so you 
 - **Shape**: Portrait (1080×1920, for phones and WhatsApp status) or Landscape (1920×1080).
 - **Fingerings**: the same four styles.
 - **Count-in bar**: one bar of clicks, counted "1 2 3 4" on screen, before the music, so people can come in together.
-- **Include drums**: the groove chosen for this tune.
+- **Include percussion**: the groove chosen for this tune.
 - **Only the looped bars**: shown when a practice loop is set. The video is then just those bars (the drums start with them), which is handy for sending a section the hard four bars at a slow tempo. The file name says which bars.
 
 Tempo, instrument, your part and the band mix are the ones on the score screen. Tap **Make video**; you can watch the pictures go by while it works, and **Cancel** stops it. The video shows the title, instrument, tempo, bar number ("Bar 12 of 48"), the bar being played, the moving line and the fingerings. The sound is the horns and band parts as you mixed them, plus the drums, turned up to a normal video level.
@@ -55,12 +55,12 @@ Tempo, instrument, your part and the band mix are the ones on the score screen. 
 
 On Android, Chrome also makes an MP4 where the phone's encoder takes the shape (if only one shape works as MP4 the dialog says which). Chrome on a Linux computer makes an MP4 with Opus sound, which browsers and Android play but some Apple apps do not. A browser with no H.264 encoder makes a WebM, which iPhone Photos cannot open; the dialog says so before you start.
 
-## How to use at rehearsal: practice and drums
+## How to use at rehearsal: practice and percussion
 
 Open a score and tap **Practice** (top right). The tools are listed in the order a rehearsal uses them. One is open at a time; each folded header says what its tool is doing ("Bars 9–12 · 80→120 BPM", "A · Pulse", "Listening"), and a dot on the shortcut chips shows what is switched on. The transport stays in reach under the drawer.
 
 - **Loop and speed trainer.** Press and hold a bar on the score to loop it (hold a second bar to stretch the loop), or type the bars in the drawer. The loop goes round with no gap. Switch on **Speed trainer** to start slow and step the tempo up every pass. **Exit loop** is above the score.
-- **Drums.** Pick a groove to play under the music: your own recorded drummers or a starter pattern. It starts on beat one of bar one and follows the tempo, the loop and bar jumps. Set its volume against the horns here. Nothing else needs setting until a groove is chosen.
+- **Percussion.** Pick a groove to loop under the music: a built-in one (**Junkanoo**, or **Ooogway** with cowbell, finger cymbals, wood blocks, maracas and bass drum), your own recorded drummers or a starter pattern. It starts on beat one of bar one and follows the tempo, the loop and bar jumps. Set its volume against the horns here. Nothing else needs setting until a groove is chosen.
 - **Pitch check.** Tap **Start pitch check**, close the drawer, press Play and play your part. Notes turn green (in tune), yellow (a little sharp or flat, with an arrow) or red (wrong or missed). Your own part is silent while the check is on. Use headphones if you can: through the speaker the microphone also hears the backing. After a few notes the app works out how late your notes reach it (Bluetooth, speakers, your own timing) and allows for it; the drawer shows the figure, with **Forget it** if you change headphones. At the end you get a score and the bars with most misses: tap one to loop it.
 - **Record yourself.** Tap **Record my next play-through**, then Play. The take stops when the music stops. Listen to it alone or with the backing, save it as a file, keep up to ten per score.
 - **Band.** Add the other sheets of the tune (scan them into the same song), then mute, solo and balance the parts. **Mute my part** leaves the rest of the band playing.
@@ -70,7 +70,7 @@ Open a score and tap **Practice** (top right). The tools are listed in the order
 
 The starter patterns are stand-ins. The real thing is your own drum line, and it takes a minute:
 
-1. Practice, **Drums**, **Grooves…**, **Record your drum line**.
+1. Practice, **Percussion**, **Grooves…**, **Record your percussion**.
 2. Put the phone a few steps from the drums, not right on top of them. Set **Click tempo** to the tempo they will play. Leave **Count-in click** on and listen to it on headphones (so the microphone does not record the click); the count-in tells the app the tempo, which is how it knows 80 from 160.
 3. **Start recording.** After four clicks the drummers come in on beat one. Two to four bars is plenty (30 seconds at most). **Stop recording.**
 4. **Check the tempo and the downbeat.** The picture shows the recording with a tick on every hit.
@@ -79,7 +79,7 @@ The starter patterns are stand-ins. The real thing is your own drum line, and it
    - **Bars** is how long the loop is (1, 2 or 4).
    - **Hits found**: if a roll was chopped into too many pieces tap **Fewer**; if soft notes were missed tap **More**.
    - Tap **Hear the loop** and change things while it plays. It should go round without a bump. **Tighten the timing** pulls hits toward the grid: 0% keeps the drummers' own feel, which is usually what you want.
-5. Name it, **Save groove**, then choose it under Drums in any score.
+5. Name it, **Save groove**, then choose it under Percussion in any score.
 
 At the tempo it was recorded the loop is the recording itself. At other tempos each hit is played again on the new beat, so the drums keep their own sound; within about 8% of the recorded tempo they are simply sped up or slowed down like tape. A quiet recording is turned up to match the horns. If the app says the drums overloaded the microphone, record again from further back.
 
@@ -87,7 +87,7 @@ To give the groove to the rest of the band, tap **Export** on it (the phone's sh
 
 ### Step patterns
 
-**New step pattern** (or **Edit a copy** of a starter) opens a grid: one line per instrument (bass drum, lead drum, two cowbells, whistle), one column per step. Tap a step to fill it and hear it, tap again to clear it, press and hold for an accent; **A tap is** chooses soft, normal or accent. Swipe sideways for the rest of the bar, or turn the phone to see it all. **Play** loops the pattern with a moving marker and takes your changes as you make them. 16 steps is straight sixteenths (with an optional triplet swing), 12 is triplets. The three starter patterns are marked "Starter pattern — not a traditional rhythm. Fix it by ear." because no written source for Junkanoo rhythms was found: they are guesses for your drummers to correct, and the drum, bell and whistle sounds are synthesized, not recordings.
+**New step pattern** (or **Edit a copy** of a starter) opens a grid: one line per instrument (drums, cowbells, whistle, cymbals, tum tum, wood blocks, maracas), one column per step. Tap a step to fill it and hear it, tap again to clear it, press and hold for an accent; **A tap is** chooses soft, normal or accent. Swipe sideways for the rest of the bar, or turn the phone to see it all. **Play** loops the pattern with a moving marker and takes your changes as you make them. 16 steps is straight sixteenths (with an optional triplet swing), 12 is triplets. The three starter patterns are marked "Starter pattern — not a traditional rhythm. Fix it by ear." because no written source for Junkanoo rhythms was found: they are guesses for your drummers to correct, and the drum, bell and whistle sounds are synthesized, not recordings.
 
 ### No sound?
 

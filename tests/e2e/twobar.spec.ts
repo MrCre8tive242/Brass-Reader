@@ -104,7 +104,7 @@ for (const vp of [{ width: 375, height: 812 }, { width: 844, height: 390 }]) {
       await page.getByLabel('BPM').fill('240');
       await page.getByLabel('BPM').blur();
       const x0 = await page.getByTestId('tb-cursor').evaluate((e) => (e as HTMLElement).style.transform);
-      await page.getByRole('button', { name: 'Play' }).click();
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
       // 240 bpm: a bar is a second. First the cursor moves inside bars 1+2 ...
       await expect.poll(async () => page.getByTestId('tb-cursor').evaluate((e) => (e as HTMLElement).style.transform), { timeout: 5000 }).not.toBe(x0);
       // ... then the window is 2+3, then 3+4

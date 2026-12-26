@@ -11,7 +11,7 @@ interface Props {
   /** Groove being edited (a saved step pattern); absent for a new one. */
   existing?: StoredGroove;
   /** Pattern to start from (a starter, copied). */
-  from?: { name: string; pattern: KitPattern; starter: boolean };
+  from?: { name: string; pattern: KitPattern; starter: boolean; bpm?: number };
   onSave: (g: StoredGroove) => void;
   onCancel: () => void;
 }
@@ -52,7 +52,7 @@ export default function KitEditor({ getCtx, existing, from, onSave, onCancel }: 
   const [pattern, setPattern] = useState<KitPattern>(existing?.pattern ?? from?.pattern ?? emptyPattern(16, 1));
   const [name, setName] = useState(existing?.name ?? (from ? `My ${from.name}` : 'My step pattern'));
   const [feel, setFeel] = useState<Feel>(existing?.feel ?? 'straight');
-  const [bpm, setBpm] = useState(110);
+  const [bpm, setBpm] = useState(from?.bpm ?? 110);
   const [starter, setStarter] = useState(!!from?.starter);
   /** What a tap puts on a step: soft, normal or accent (press and hold on a step is an accent, too). */
   const [brush, setBrush] = useState(2);
@@ -159,7 +159,7 @@ export default function KitEditor({ getCtx, existing, from, onSave, onCancel }: 
         <span className="plabel">Start from a starter pattern</span>
         <select className="sel txt" aria-label="Start from a starter pattern" value="" onChange={(e) => {
           const s = STARTERS.find((x) => x.id === e.target.value);
-          if (s) { setPattern(s.pattern); setName(`My ${s.name}`); setStarter(!s.traditional); }
+          if (s) { setPattern(s.pattern); setName(`My ${s.name}`); setStarter(!s.traditional); if (s.bpm) setBpm(s.bpm); }
         }}>
           <option value="">Choose…</option>
           {STARTERS.map((s) => <option key={s.id} value={s.id}>{s.traditional ? s.name : `${s.name} (starter)`}</option>)}

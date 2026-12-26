@@ -14,7 +14,7 @@ time: 4/4
 tempo: 112
 # page 1 system 1
 0: F4:q
-1: |: B4:q D5:e C5:e B4:h
+1: |: B4:q (D5:e C5:e) B4:h
 2: En5:q. D5:e C5:h~
 3: C5:q r:q r:h [1 :|
 4: [2 B4:w ]
@@ -44,7 +44,11 @@ Bars: the bar number, a colon, then the contents separated by spaces.
   - Pitch: the letter A to G, then an accidental only if a sign is printed directly in front of that note (# sharp, b flat, n natural, x double sharp, bb double flat), then the octave number. Middle C is C4.
     Write what is printed and nothing more. Do not apply the key signature yourself and do not repeat an accidental that is not printed again: the program applies the key signature and carries an accidental to the end of its bar, the same way a player reads it. With two flats in the key, a note on the middle line of the treble staff is written B4, and it will be played as B flat.
   - Value: w whole, h half, q quarter, e eighth, s sixteenth, t thirty-second. Add one . per dot (q. or h..). Triplets: add /3 to every note of the group (e/3 e/3 e/3). Other groups: /5 /6 /7, and /2 for a duplet in 6/8.
-  - ~ after the value means the note is tied to the next note of the same pitch (C5:h~ C5:q). A curve joining different pitches is a slur: leave it out.
+  - Curved lines: read the note heads first, each one against the staff lines, and only then decide what the curve is. Never change a pitch to make a curve fit.
+    - A tie joins two neighbouring notes on the SAME line or space, with no other note between them. The second note is held, not played again. Write ~ after the value of the first note, and write the second note in full: C5:h~ C5:q. Three tied notes have two curves: C5:h~ C5:h~ C5:q.
+    - Every other curve is a slur: it joins different pitches, or runs over three or more notes. Write ( directly before its first note and ) directly after its last note: (C5:q D5:e E5:e). All the notes under it are played.
+    - Two notes side by side, one line and one space, are different pitches however close they look: the curve between them is a slur.
+    - Ties and slurs often meet, for example a long slur over a bar that has a tie inside it: (C5:h~ C5:e D5:e E5:q). Write both.
   - Rest: r and a value (r:q). A bar that is rest from start to end: R
   - Notes that share a stem: join them with + (C4+E4+G4:q).
   - Grace note: value g (D5:g). It does not count toward the bar.
@@ -66,10 +70,10 @@ ${OMR_EXAMPLE}
 - Work through the systems from top to bottom and each system from left to right. Find the clef, then count the sharps or flats of the key signature (it is printed again at the start of every system), then the time signature.
 - Pitch comes from the position of the note head. Treble clef: the lines from the bottom are E4 G4 B4 D5 F5, the spaces F4 A4 C5 E5; middle C (C4) sits on the first ledger line below the staff and A5 on the first ledger line above. Bass clef: lines G2 B2 D3 F3 A3, spaces A2 C3 E3 G3; middle C (C4) sits on the first ledger line above the staff and E2 on the first ledger line below. Count ledger lines one by one.
 - Locate every head on a shared stem. Preserve octave pairs, including a lower head below the staff. For example, a bass clef chord on bottom-line G and top-space G is G2+G3, with one shared duration. Mark an uncertain second head with a numbered ? line.
-- Before answering, trace every system again left to right against the image, even when the beat count is correct. Check the first and last pitches, each notehead against its own staff lines, ledger lines, dots, rests, ties across systems and both endings. Compare similar phrases independently, especially their final beats. Do not copy a previous bar from memory. Mark any remaining doubt with the numbered ? line.
+- Before answering, trace every system again left to right against the image, even when the beat count is correct. Check the first and last pitches, each notehead against its own staff lines, ledger lines, dots, rests, every curve (tie or slur), ties across systems and both endings. Compare similar phrases independently, especially their final beats. Do not copy a previous bar from memory. Mark any remaining doubt with the numbered ? line.
 - Rhythm: after each bar, add up the values. They must equal the time signature. The only exceptions are a pickup bar and the bar that completes it (usually the last bar, or the bar before a repeat sign). If a bar does not add up, look again before moving on: the usual causes are a missed dot, a short rest, the number of beams or flags, or a tie.
 - Photographs are often tilted, curved, shadowed or creased. Follow the staff lines, not the edges of the picture.
-- Only the notes matter. Leave out lyrics, chord symbols, fingerings, dynamics, articulation marks, slurs, rehearsal letters and other text.
+- Only the notes matter. Leave out lyrics, chord symbols, fingerings, dynamics, articulation marks, rehearsal letters and other text.
 - Several images are consecutive pages of one piece, in order (each image is labelled). When a page is given as a top part and a bottom part (or as several parts from the top), they follow each other and do not overlap. Bar numbers continue across images, and the clef, key and time stay in force until the page shows a change.
 - If a system has several staves (a score or a duet) and you were not asked for one particular part, write each staff as its own part: the header and all bars of the first part, then a new "part:" header and all bars of the next. Every part uses the same bar numbers.
 - If the picture is not sheet music, reply with ${NOT_MUSIC} and one short sentence saying what it shows.`;
@@ -124,9 +128,10 @@ export function partLabel(index: number, count: number): string {
  */
 export function partPrompt(index: number, count: number, hints: OmrHints = {}): string {
   const lines: string[] = [];
-  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, octave pairs, shared stems, and ties. Reconcile the last bar of each system with the next printed bar number. Output the usual transcription only.');
+  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, octave pairs, shared stems. For every curve, name the two note heads it joins: same line or space and next to each other is a tie, anything else is a slur. Reconcile the last bar of each system with the next printed bar number. Output the usual transcription only.');
   lines.push(`This image is part ${index} of ${count} of one piece, cut from the top of the music down at the gaps between lines of music. The other parts are read at the same time by someone else and the readings are joined afterwards, in order. Read only this image.`);
   lines.push('Bars continue from one part to the next, so the first bar of this part may be the middle of a phrase or a tie. Number the bars of this part from 1, in order.');
+  lines.push('If a curve runs off the right end of the last line in this image, write ( before the note it leaves. If a curve comes in from the left at the start of the first line, write ) after the note it reaches. The program works out from the notes whether it is a tie or a slur.');
   lines.push('At the start of your reply write the clef, key and time as they are printed at the start of the first line in this image (clef: and key: always; time: only if a time signature is printed there). If a sign is not printed, leave that line out.');
   if (index === 1) {
     lines.push('This is the first part: it may have the title, the part name, a tempo mark and a pickup bar (bar 0). Write them if they are printed.');
@@ -145,10 +150,10 @@ export function userPrompt(pageCount: number, hints: OmrHints = {}): string {
   if (hints.bar) {
     const { clef, fifths, beats, beatType } = hints.bar;
     const key = fifths === 0 ? '0' : `${Math.abs(fifths)}${fifths < 0 ? 'b' : '#'}`;
-    return `The image is a crop of one complete measure on one staff. Read only that measure as bar 1. Use headers clef: ${clef}, key: ${key}, time: ${beats}/${beatType}. These are the signatures in force for the crop. Include every note, printed accidental and rest. Do not invent music outside the crop or fill missing notes. If unsure, include a "? 1:" warning. Reply with the transcription only.`;
+    return `The image is a crop of one complete measure on one staff. Read only that measure as bar 1. Use headers clef: ${clef}, key: ${key}, time: ${beats}/${beatType}. These are the signatures in force for the crop. Include every note, printed accidental and rest. Do not invent music outside the crop or fill missing notes. Leave out a curve that is cut off by the edge of the crop. If unsure, include a "? 1:" warning. Reply with the transcription only.`;
   }
   const lines: string[] = [];
-  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, octave pairs, shared stems, and ties. Reconcile the last bar of each system with the next printed bar number. Output the usual transcription only.');
+  if (hints.crossCheck) lines.push('Independent verification pass. First locate and count the barlines in each system, checking against printed measure numbers. For each bar identify the rhythm and rests before assigning pitches by line or space. Check for missing bars, repeated notes, octave pairs, shared stems. For every curve, name the two note heads it joins: same line or space and next to each other is a tie, anything else is a slur. Reconcile the last bar of each system with the next printed bar number. Output the usual transcription only.');
   lines.push(pageCount > 1
     ? `These are ${pageCount} consecutive pages of one piece. Read all of them into one transcription with continuous bar numbers.`
     : 'Read this sheet music into the text format, exactly as printed.');
@@ -185,7 +190,7 @@ ${previous}
 A check found bars that cannot be right:
 ${list}
 
-Look at each of those bars in the image again, note by note: values, dots, rests, ties, beams and flags, and whether a bar line was missed or added. Reply with only the corrected bar lines in the same format, one line per bar (for example "7: C5:q D5:q E5:h"), and nothing else. If the reading has several parts, put each corrected line under its "part:" line.
+Look at each of those bars in the image again, note by note: values, dots, rests, ties, beams and flags, and whether a bar line was missed or added. For a curve, look at the two note heads it joins before the curve itself; the wrong note can also be in the next bar, so correct that line if needed. Reply with only the corrected bar lines in the same format, one line per bar (for example "7: C5:q D5:q E5:h"), and nothing else. If the reading has several parts, put each corrected line under its "part:" line.
 If a bar really is as you wrote it because the time signature changes there, write it again with the change (time=3/4). If most bars are off in the same way, the time signature in the header is probably wrong: send a corrected "time:" line as well.`;
 }
 

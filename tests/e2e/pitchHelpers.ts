@@ -18,7 +18,7 @@ export async function runCheck(page: Page) {
   await page.getByRole('button', { name: 'Close practice tools' }).click();
   await page.getByLabel('BPM', { exact: true }).fill('240');
   await page.getByLabel('BPM', { exact: true }).blur();
-  await page.getByRole('button', { name: 'Play' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 15_000 }); // plays to the end and stops
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 }); // plays to the end and stops
   await openPractice(page, 'pitch');
 }

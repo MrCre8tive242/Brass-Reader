@@ -13,7 +13,7 @@
  *   time: 4/4
  *   0: r:q C4:q E4:q F4:q
  *   1: |: G4:w~
- *   2: G4:q Bn4:e. A4:s r:h [1 :|
+ *   2: G4:q (Bn4:e. A4:s) r:h [1 :|
  *   3: [2 R ]
  *   4-11: R
  *   ? 2: second note may be B4 or Bb4 (smudged)
@@ -33,6 +33,9 @@ export interface NItem {
   tuplet: { actual: number; normal: number } | null;
   tie: boolean;
   grace: boolean;
+  /** Slurs that begin / end on this note (as written; `resolveCurves` pairs them up). */
+  slurStart?: number;
+  slurStop?: number;
 }
 export interface NTime { beats: number; beatType: number; symbol?: 'common' | 'cut' }
 export interface NBar {
@@ -130,6 +133,8 @@ export function parseClef(s: string): string | null {
 }
 
 const NOTE_RE = /^((?:[A-G](?:##|bb|#|b|n|x)?\d)(?:\+[A-G](?:##|bb|#|b|n|x)?\d)*|r|z)[:/]?(32|16|[whqestg1248])(\.{0,2})(?:\/(\d))?(~?)$/;
+/** Slur marks around a note: "(" before it or "(" / ")" after it (a tie sign may stand on either side of them). */
+const CURVES_RE = /^(\(*)([^()~]+)([()~]*)$/;
 const PITCH_RE = /([A-G])(##|bb|#|b|n|x)?(\d)/g;
 
 function newBar(label: string): NBar {
@@ -149,10 +154,13 @@ function parseBarTokens(label: string, text: string): { bar: NBar; rests: number
   bar.raw = text.trim();
   let rests = 1;
   let startNext = false;
+  let looseStart = 0; // a "(" standing on its own belongs to the next note
   const toks = text.replace(/:\|:/g, ' :|: ').split(/\s+/).filter(Boolean);
   for (let tok of toks) {
     if (tok === '|' || tok === '||' || tok === '|]') continue;
     if ((tok === '~' || tok === '-') && bar.items.length) { const last = bar.items[bar.items.length - 1]; last.tie = last.pitches.length > 0; continue; }
+    if (/^\(+$/.test(tok)) { looseStart += tok.length; continue; }
+    if (/^\)+$/.test(tok) && bar.items.length) { const last = bar.items[bar.items.length - 1]; last.slurStop = (last.slurStop ?? 0) + tok.length; continue; }
     if (/^\|+:$/.test(tok)) { bar.repeatStart = true; continue; }
     if (/[^:|]\|+$/.test(tok)) tok = tok.replace(/\|+$/, ''); // a bar line stuck to the last note
     if (tok === ':|:') { bar.repeatEnd = true; startNext = true; continue; }
@@ -181,7 +189,10 @@ function parseBarTokens(label: string, text: string): { bar: NBar; rests: number
     if (m) { bar.fullRest = true; if (m[1]) rests = Math.max(1, Math.min(200, Number(m[1]))); continue; }
     const mark = markOf(tok);
     if (mark) { bar.marks.push(mark); continue; }
-    m = tok.match(NOTE_RE);
+    const cv = tok.match(CURVES_RE);
+    const slurStart = cv ? cv[1].length + (cv[3].match(/\(/g)?.length ?? 0) : 0;
+    const slurStop = cv ? (cv[3].match(/\)/g)?.length ?? 0) : 0;
+    m = (cv ? cv[2] + (cv[3].includes('~') ? '~' : '') : tok).match(NOTE_RE);
     if (m) {
       const grace = m[2] === 'g';
       const [baseQ, type] = grace ? [0.5, 'eighth'] : TYPES[m[2]];
@@ -194,6 +205,10 @@ function parseBarTokens(label: string, text: string): { bar: NBar; rests: number
       if (n && !tuplet) bar.problems.push(`unknown tuplet "${tok}"`);
       if (grace && pitches.length === 0) continue;
       bar.items.push({ pitches, baseQ, type, dots: m[3].length, tuplet, tie: m[5] === '~' && pitches.length > 0, grace });
+      const added = bar.items[bar.items.length - 1];
+      if (slurStart + looseStart) added.slurStart = slurStart + looseStart;
+      if (slurStop) added.slurStop = slurStop;
+      looseStart = 0;
       continue;
     }
     bar.problems.push(`could not read "${tok.slice(0, 16)}"`);
@@ -308,6 +323,70 @@ export function notatedBarQ(bar: NBar, time: NTime): number {
   return bar.items.reduce((n, it) => n + (it.grace ? 0 : itemDiv(it)), 0) / DIV;
 }
 
+/** A curve the reader wrote as a tie although it joins two different notes: a slur, or a misread note head. */
+export interface CurveIssue { part: number; bar: number; label: string; from: string; to: string }
+
+interface Curves { ties: Set<NItem>; slurs: Map<NItem, { start: number[]; stop: number[] }>; issues: CurveIssue[] }
+
+const pitchName = (p: NPitch) => `${p.step}${p.acc === 'n' ? '' : p.acc}${p.octave}`;
+const samePlace = (a: NPitch, b: NPitch) => a.step === b.step && a.octave === b.octave;
+/** Same line or space, and no printed sign that makes the second note a different one. */
+const joins = (a: NItem, b: NItem) => a.pitches.some((p) => b.pitches.some((q) => samePlace(p, q) && (!q.acc || !p.acc || q.acc === p.acc)));
+
+/**
+ * Decide what every curve of a part is, from the notes it joins and not from what the reader called it. Two
+ * neighbouring notes on the same line or space: a tie (one long note). Anything else: a slur (every note is played).
+ * A "tie" between different notes becomes a slur and is reported, because one of the two notes may be misread.
+ */
+export function resolveCurves(p: NPart, part = 0): Curves {
+  const out: Curves = { ties: new Set(), slurs: new Map(), issues: [] };
+  const seq = p.bars.flatMap((b, bar) => b.items.map((it, i) => ({ it, bar, last: i === b.items.length - 1 })));
+  // the note after `i`, in the same bar or the very next one (grace notes do not break a tie)
+  const nextOf = (i: number) => {
+    for (let j = i + 1; j < seq.length && seq[j].bar <= seq[i].bar + 1; j++) if (!seq[j].it.grace) return j;
+    return -1;
+  };
+  // after a repeat sign or before an ending the next printed note is not always the next one played
+  const jumps = (i: number, j: number) => seq[j].bar !== seq[i].bar && (p.bars[seq[i].bar].repeatEnd || !!p.bars[seq[j].bar].endingStart?.length);
+  const pairs: [number, number][] = [];
+  const open: number[] = [];
+  seq.forEach(({ it }, i) => {
+    for (let k = 0; k < (it.slurStop ?? 0); k++) { const s = open.pop(); if (s !== undefined && s !== i) pairs.push([s, i]); }
+    for (let k = 0; k < (it.slurStart ?? 0); k++) open.push(i);
+  });
+  // a curve that runs off the end of a line and was not closed on the next one: a tie if the same note follows
+  for (const s of open) { const n = nextOf(s); if (seq[s].last && n >= 0 && joins(seq[s].it, seq[n].it)) pairs.push([s, n]); }
+  seq.forEach(({ it, bar }, i) => {
+    if (!it.tie || it.grace) return;
+    const n = nextOf(i);
+    if (n < 0) return;
+    const to = seq[n].it;
+    if (joins(it, to)) { out.ties.add(it); return; }
+    if (jumps(i, n) || !to.pitches.length) return;
+    // a slur over the same two notes was already written: the "~" was only a slip
+    if (!pairs.some(([a, b]) => a <= i && b >= n)) {
+      pairs.push([i, n]);
+      if (!to.pitches.some((q) => it.pitches.some((x) => samePlace(x, q)))) {
+        out.issues.push({ part, bar, label: p.bars[bar].label, from: it.pitches.map(pitchName).join('+'), to: to.pitches.map(pitchName).join('+') });
+      }
+    }
+  });
+  const busy: number[] = []; // busy[n] = last note covered by slur number n + 1
+  for (const [a, b] of pairs.sort((x, y) => x[0] - y[0] || y[1] - x[1])) {
+    const from = seq[a].it, to = seq[b].it;
+    if (!from.grace && nextOf(a) === b && joins(from, to)) { out.ties.add(from); continue; }
+    if (!from.pitches.length || !to.pitches.length) continue;
+    let n = 0;
+    while (n < busy.length && busy[n] >= a) n++;
+    if (n >= 6) continue;
+    busy[n] = b;
+    const at = (it: NItem) => { let v = out.slurs.get(it); if (!v) out.slurs.set(it, v = { start: [], stop: [] }); return v; };
+    at(from).start.push(n + 1);
+    at(to).stop.push(n + 1);
+  }
+  return out;
+}
+
 function attributesXml(first: boolean, key: number | undefined, time: NTime | undefined, clef: string | undefined): string {
   if (!first && key === undefined && !time && !clef) return '';
   let s = '<attributes>';
@@ -349,11 +428,14 @@ export interface ConvertResult {
   xml: string;
   /** Things worth telling the player (already phrased for them). */
   warnings: string[];
+  /** Curves written as a tie between two different notes (kept as slurs). */
+  curves: CurveIssue[];
 }
 
 /** Build MusicXML (score-partwise 4.0) from a parsed reading. */
 export function notationToMusicXml(score: NScore): ConvertResult {
   const warnings: string[] = [];
+  const curves: CurveIssue[] = [];
   const total = barCount(score);
   const lead = score.parts[0];
   const usable = !!lead && labelsUsable(lead.bars);
@@ -375,6 +457,8 @@ export function notationToMusicXml(score: NScore): ConvertResult {
   score.parts.forEach((p, pi) => {
     if (p.bars.length < total) warnings.push(`${p.name || `Part ${pi + 1}`} has ${p.bars.length} bars but another part has ${total}; rests were added at the end.`);
     out += `\n<part id="P${pi + 1}">`;
+    const curve = resolveCurves(p, pi);
+    curves.push(...curve.issues);
     let key = p.key;
     let time = p.time;
     let endingOpen: number[] | null = null;
@@ -447,10 +531,11 @@ export function notationToMusicXml(score: NScore): ConvertResult {
             const stop = cameTied && tied.get(id) === alter;
             // only a tie to the SAME pitch is a tie; anything else was a slur
             const nxt = bar.items.slice(ii + 1).find((x) => !x.grace) ?? (bi + 1 < total ? (p.bars[bi + 1]?.items ?? []).find((x) => !x.grace) : undefined);
-            const start = it.tie && !it.grace && !!nxt && nxt.pitches.some((q) => q.step === pt.step && q.octave === pt.octave);
+            const start = curve.ties.has(it) && !!nxt && nxt.pitches.some((q) => samePlace(q, pt) && (!q.acc || ACC_ALTER[q.acc] === alter));
+            const slur = ci === 0 ? curve.slurs.get(it) : undefined;
             if (start) nextTied.set(id, alter);
             const ties = `${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}`;
-            const nots = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${ci === 0 && tupletNote ? `<tuplet type="${tupletNote}"/>` : ''}`;
+            const nots = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${slur ? slur.stop.map((n) => `<slur type="stop" number="${n}"/>`).join('') + slur.start.map((n) => `<slur type="start" number="${n}"/>`).join('') : ''}${ci === 0 && tupletNote ? `<tuplet type="${tupletNote}"/>` : ''}`;
             const pitch = `<pitch><step>${pt.step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${pt.octave}</octave></pitch>`;
             out += head(pitch, ci > 0, ties, nots).replace('%ACC%', pt.acc ? `<accidental>${ACC_NAME[pt.acc]}</accidental>` : '');
           });
@@ -483,7 +568,7 @@ export function notationToMusicXml(score: NScore): ConvertResult {
     out += '\n</part>';
   });
   out += '\n</score-partwise>';
-  return { xml: out, warnings };
+  return { xml: out, warnings, curves };
 }
 
 // ---------------------------------------------------------------- corrections

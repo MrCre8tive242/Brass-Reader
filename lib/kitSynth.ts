@@ -296,6 +296,68 @@ function tumTum(f0: number, peak: number, tier: Tier, take: number, rate: number
   return finish(y, rate, peak * TIER_VEL[tier]);
 }
 
+// ---------- the hand percussion of the Ooogway groove ----------
+
+/** Finger cymbals: two small thick brass discs touched together, a high clear "ting" that shimmers because the discs are never quite the same size. */
+function fingerCymbals(tier: Tier, take: number, rate: number): Float32Array {
+  const r = rng(15000 + tier * 59 + take * 149);
+  const n = Math.round(0.42 * rate);
+  const y = new Float32Array(n);
+  const hard = [0.45, 0.75, 1][tier];
+  const tune = 1 + (r() - 0.5) * 0.006;
+  // ratio, level, seconds to fall to 1/e: the high partials go first
+  const partials: [number, number, number][] = [[1, 1, 0.12], [1.52, 0.55, 0.085], [2.21, 0.5 * hard, 0.055], [2.93, 0.3 * hard, 0.035]];
+  for (const [ratio, level, d] of partials) {
+    const f = 2750 * ratio * tune;
+    if (f >= rate * 0.45) continue;
+    const a = level * (0.85 + 0.3 * r()), p1 = r() * TAU, p2 = r() * TAU;
+    for (let i = 0; i < n; i++) {
+      const t = i / rate;
+      y[i] += a * Math.exp(-t / d) * (Math.sin(TAU * f * t + p1) + 0.6 * Math.sin(TAU * f * 1.006 * t + p2));
+    }
+  }
+  const at = Math.max(2, Math.round(0.0006 * rate));
+  for (let i = 0; i < at; i++) y[i] *= i / at;
+  tail(y, rate, 0.1);
+  return finish(y, rate, 0.3 * TIER_VEL[tier] ** 0.85);
+}
+
+/** A wood block: a hollow knock, gone almost at once. */
+function woodBlock(tier: Tier, take: number, rate: number): Float32Array {
+  const r = rng(16000 + tier * 61 + take * 151);
+  const n = Math.round(0.16 * rate);
+  const y = new Float32Array(n);
+  const hard = [0.4, 0.7, 1][tier];
+  const f0 = 880 * (1 + (r() - 0.5) * 0.02 + (take - 1) * 0.008);
+  const modes: [number, number, number][] = [[1, 1, 0.026], [1.47, 0.5, 0.018], [2.56, 0.4 * hard, 0.009]];
+  for (const [ratio, level, d] of modes) {
+    const a = level * (0.85 + 0.3 * r()), ph = r() * 0.8;
+    for (let i = 0; i < n; i++) y[i] += a * Math.sin((TAU * f0 * ratio * i) / rate + ph) * Math.exp(-i / rate / d);
+  }
+  // the stick: a dry tick through the hollow of the block
+  const burst = new Float32Array(n);
+  const bl = Math.round(0.003 * rate);
+  for (let i = 0; i < bl; i++) burst[i] = (r() * 2 - 1) * Math.exp((-4 * i) / bl);
+  resonate(burst, rate, 2300, 1.5, 0.5 * hard, y);
+  const at = Math.max(2, Math.round(0.0005 * rate));
+  for (let i = 0; i < at; i++) y[i] *= i / at;
+  return finish(y, rate, 0.52 * TIER_VEL[tier] ** 0.85);
+}
+
+/** Maracas: seeds thrown against the shell, a short dry "chk" that swells for a few milliseconds before it lands. */
+function maracas(tier: Tier, take: number, rate: number): Float32Array {
+  const r = rng(17000 + tier * 67 + take * 157);
+  const n = Math.round(0.14 * rate);
+  const seeds = new Float32Array(n);
+  // many tiny separate knocks, not a steady hiss
+  for (let i = 0; i < n; i++) seeds[i] = r() < 0.3 ? r() * 2 - 1 : 0;
+  const y = new Float32Array(n);
+  resonate(seeds, rate, Math.min(5200, rate * 0.4), 1.1, 1, y);
+  resonate(seeds, rate, Math.min(8200, rate * 0.43), 1.6, 0.6 * [0.5, 0.8, 1][tier], y);
+  for (let i = 0; i < n; i++) { const t = i / rate; y[i] *= Math.min(1, t / 0.007) * Math.exp(-Math.max(0, t - 0.007) / 0.024); }
+  return finish(y, rate, 0.8 * TIER_VEL[tier] ** 0.85);
+}
+
 /** One take of one kit sound as samples (mono, starts and ends at zero). */
 export function renderKit(inst: KitInst, tier: Tier, take: number, rate: number): Float32Array {
   const k = ((take % KIT_TAKES) + KIT_TAKES) % KIT_TAKES;
@@ -310,5 +372,8 @@ export function renderKit(inst: KitInst, tier: Tier, take: number, rate: number)
     case 'tumHi': return tumTum(460, 0.46, tier, k, rate);
     case 'tumLo': return tumTum(330, 0.34, tier, k, rate);
     case 'tumMid': return tumTum(460 * 0.88, 0.46, tier, k, rate, true);
+    case 'fingerCym': return fingerCymbals(tier, k, rate);
+    case 'woodBlock': return woodBlock(tier, k, rate);
+    case 'maracas': return maracas(tier, k, rate);
   }
 }

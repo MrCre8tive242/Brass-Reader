@@ -210,7 +210,7 @@ export default function VideoDialog({ title, instrumentName, hornName, woodwind,
                   <input type="checkbox" checked={c.countIn} onChange={(e) => set({ countIn: e.target.checked })} aria-label="Count-in bar" /> Count-in bar before the music
                 </label>
                 <label className="chk wide">
-                  <input type="checkbox" checked={c.drums && hasDrums} disabled={!hasDrums} onChange={(e) => set({ drums: e.target.checked })} aria-label="Include drums" /> Include drums{!hasDrums ? ' (none chosen for this score)' : ''}
+                  <input type="checkbox" checked={c.drums && hasDrums} disabled={!hasDrums} onChange={(e) => set({ drums: e.target.checked })} aria-label="Include percussion" /> Include percussion{!hasDrums ? ' (none chosen for this score)' : ''}
                 </label>
               </div>
               <p className={`small ${info.warn ? 'vnote' : 'muted'}`} data-testid="video-route" data-route={route ? (route.kind === 'mp4' ? `mp4-${route.audio}` : route.kind === 'realtime' ? `realtime-${route.ext}` : route.kind) : ''}>{info.text}</p>
@@ -233,7 +233,7 @@ export default function VideoDialog({ title, instrumentName, hornName, woodwind,
               <p><strong>Your video is ready.</strong> {res.format}. {mb(res.bytes)}, {mmss(res.durationS)}, {res.width}×{res.height}.</p>
               {res.note && <p className="small vnote">{res.note}</p>}
               {res.audio.engine === 'synth' && !res.silent && <p className="small vnote" data-testid="video-synth">The horn samples could not be loaded, so this video has the simple synth sound. Open the score once with a signal (the samples are then kept on the phone) and make it again.</p>}
-              {res.silent && <p className="small vnote" data-testid="video-silent">This video has no sound: every part is muted in Band, and there are no drums.</p>}
+              {res.silent && <p className="small vnote" data-testid="video-silent">This video has no sound: every part is muted in Band, and there is no percussion.</p>}
               <div className="vsave">
                 {res.ways.share && (
                   <button type="button" className={`btn${res.ways.primary === 'share' ? ' primary' : ''}`} onClick={share} data-testid="video-share">{res.ext === 'mp4' ? 'Save to Photos or share' : 'Share'}</button>

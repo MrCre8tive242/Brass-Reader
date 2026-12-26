@@ -16,14 +16,14 @@ test('opens a fixture, plays with moving cursor, pause/seek/bpm', async ({ page 
   await expect(page.locator('img[id^="cursorImg"]')).toHaveCount(1);
   const x0 = await page.locator('img[id^="cursorImg"]').evaluate((e) => e.getBoundingClientRect().left);
 
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(bar(page)).toHaveText('Bar 2 / 4', { timeout: 6000 });
   const x1 = await page.locator('img[id^="cursorImg"]').evaluate((e) => e.getBoundingClientRect().left);
   expect(x1).not.toBe(x0);
 
   await page.getByRole('button', { name: 'Pause' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   const held = await bar(page).textContent();
   await page.waitForTimeout(700);
   expect(await bar(page).textContent()).toBe(held);
@@ -60,7 +60,7 @@ test('plays through to the end and stops', async ({ page }) => {
   await page.getByLabel('BPM').blur();
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 8000 });
   await expect(bar(page)).toHaveText('Bar 1 / 4');
 });
 
@@ -82,7 +82,7 @@ test('instrument switch changes written part (clef, key) and downloads', async (
 
   await page.getByLabel('Play as').selectOption('sousaphone');
   await expect(page.getByTestId('score')).toHaveAttribute('data-busy', '0');
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(bar(page)).toHaveText(/Bar [2-4] \/ 4/, { timeout: 6000 });
   expect(errs).toEqual([]);
 });

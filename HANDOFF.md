@@ -41,6 +41,22 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 - Key maths: `keyInterval` takes the shortest way and keeps F#/Gb apart. Major/minor is never changed.
 - Not tried against the live AI here (no key in the container): the browser tests fake `/api/assist`. First real check: ask something on the live site.
 
+## Launch review (Dec 2026)
+- **Ties and slurs:** the reader used to be told to leave slurs out, so every curve became "tie or nothing". It now writes both (`(C5:q D5:q)` = slur, `~` = tie) and `resolveCurves` (`lib/omrNotation.ts`) decides from the notes: neighbours on the same line/space = tie, anything else = slur. A "tie" between two different notes is shown as a slur, gets the second look, and is flagged for the player.
+- **Fix a tie by hand:** "Tie to next" / "Remove tie" in the fix window (`lib/noteEdit.ts`), over the barline too. Moving a tied note drops a tie that no longer fits.
+- **Photos:** a tilted page (up to 8 degrees) is straightened and the dark table around it ignored when cutting strips (`estimateTilt`, `findSurround`, `hideSurround` in `lib/imagePrep.ts`). A badly blurred photo is questioned before a scan is spent (`BLUR_LIMIT` in `lib/omrClient.ts`).
+- **Phone layout:** the music starts about 200 px higher; sideways, the first line is visible at once.
+- **Home screen:** `app/manifest.ts` + icons. On an iPhone the installed app has its own storage: use the backup to move songs.
+- **Library backup:** "Back up your music" on the home page (`lib/backup.ts`, `components/LibraryBackup.tsx`). Songs only, not recordings. Restoring never overwrites a song.
+- Checked with a stand-in reader on made-up pages (2 tunes, tilted / soft photos): every note, tie and slur right. That test is easy: old and new were both perfect on the notes. **Not yet tried on the live reader or a real page.**
+- Before selling: accounts and payments, a hard limit on scan costs, privacy policy and terms, a private repo, sample licence and self-hosting, error monitoring.
+
+### Percussion (Dec 2026)
+- The practice section "Drums" is now called **Percussion** everywhere on screen. Code names, test ids and saved settings still say `drums`.
+- Built-in groove **Ooogway** (`STARTERS` in `lib/groove.ts`): the percussion staves of the player's score of that name, 132 BPM, one bar (its two bars are the same). Tied notes are struck once, so the bass drum hits steps 1, 6, 9 and 14.
+- New synthesized sounds in `lib/kitSynth.ts`: `fingerCym`, `woodBlock`, `maracas`. Balanced by measurement only; the player has not judged them by ear yet.
+- `upgradeGroove` fills in empty rows for instruments added after a pattern was saved.
+
 ## Docs
 - `BUILD_PLAN.md`, `PHASE2_PLAN.md`, `DRUMS_PLAN.md` and `PHASE3_PLAN.md` hold the spec, file maps, decisions and refinement logs.
 - `README.md` is the player guide.
@@ -56,10 +72,9 @@ Start a fresh chat with: "Read HANDOFF.md and continue." Sonnet is enough for mo
 5. The user does NOT want preview links, because they need the env vars. Deploy straight to production after the tests pass.
 
 ## Tests
-- `npm test`: vitest, 522 tests.
-- `npm run e2e -- --trace off`: Playwright, 144 tests. Chromium is preinstalled; never run `playwright install`.
+- `npm test`: vitest, 593 tests.
+- `npm run e2e -- --trace off`: Playwright, about 200 tests. Running against `next start -p 3100` is much faster than `next dev`. Chromium is preinstalled; never run `playwright install`.
 - `npm run build`
-- All green at commit 0284272.
 
 ## Waiting on the user (untested here)
 - Re-scan "Juicy Suzzi" (a dense bass-clef baritone page) with the new strip reading. Before: 70 s and 8 "not sure" bars, mostly chords, plus bars 24–25 hidden by a "101%" zoom bubble in the screenshot.

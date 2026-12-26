@@ -33,6 +33,18 @@ function duration(notes: XEl[]): number {
   return notes.reduce((sum, note) => sum + (kid(note, 'chord') || kid(note, 'grace') ? 0 : (kidNum(note, 'duration') ?? 0)), 0);
 }
 
+/** Slurs of a bar that began before it (their stops) or run on after it (their starts). */
+function crossingSlurs(notes: XEl[]): { stops: XEl[]; starts: XEl[] } {
+  const stops: XEl[] = [];
+  const open = new Map<string, XEl>();
+  for (const n of notes) for (const nots of kids(n, 'notations')) for (const s of kids(nots, 'slur')) {
+    const num = s.getAttribute('number') ?? '1';
+    if (s.getAttribute('type') === 'start') open.set(num, s);
+    else if (s.getAttribute('type') === 'stop' && !open.delete(num)) stops.push(s);
+  }
+  return { stops, starts: [...open.values()] };
+}
+
 /** Replace only the selected measure's notes. Keep the original clef, key, repeats and navigation marks. */
 export function replaceReviewedBar(xml: string, partIndex: number, measureIndex: number, reading: string): string {
   const doc = parseXml(xml);
@@ -62,12 +74,11 @@ export function replaceReviewedBar(xml: string, partIndex: number, measureIndex:
   const newDivisions = divisions(replacement);
   const fullLength = 4 * before.beats / before.beatType;
   const countTies = (bar: XEl) => bar.getElementsByTagName('tie').length;
-  const countSlurs = (bar: XEl) => bar.getElementsByTagName('slur').length;
   const oldElements = kids(target);
   const oldStart = oldElements.indexOf(oldNotes[0]);
   const oldEnd = oldElements.indexOf(oldNotes.at(-1)!);
   if (!oldNotes.length || target.getAttribute('implicit') === 'yes' || target.getAttribute('number') === '0'
-    || countTies(target) !== countTies(isolatedMeasure) || countSlurs(target) !== countSlurs(isolatedMeasure)
+    || countTies(target) !== countTies(isolatedMeasure)
     || [...oldElements, ...kids(replacement)].some((el) => el.nodeName === 'backup' || el.nodeName === 'forward')
     || oldNotes.some((n) => kidText(n, 'voice') && kidText(n, 'voice') !== '1')
     || oldElements.slice(oldStart, oldEnd + 1).some((el) => el.nodeName !== 'note')
@@ -77,6 +88,10 @@ export function replaceReviewedBar(xml: string, partIndex: number, measureIndex:
     || newNotes.some((n) => kidText(n, 'voice') && kidText(n, 'voice') !== '1')) {
     throw new Error('The crop did not produce one complete bar. Include the full measure and try again.');
   }
+  // a slur that reaches into the bars around this one stays: it now ends on the first or starts on the last new note
+  const crossing = crossingSlurs(oldNotes);
+  const taken = new Set([...crossing.stops, ...crossing.starts].map((s) => s.getAttribute('number') ?? '1'));
+  const added: XEl[] = [];
   for (const note of newNotes) {
     const inserted = doc.importNode(note, true);
     const d = kid(inserted, 'duration');
@@ -85,8 +100,21 @@ export function replaceReviewedBar(xml: string, partIndex: number, measureIndex:
       if (!Number.isSafeInteger(scaled) || scaled <= 0) throw new Error('The new rhythm cannot be written at this score’s resolution.');
       d.textContent = String(scaled);
     }
+    // the reading of one bar numbers its slurs from 1: keep clear of the ones that cross the barline
+    for (const s of Array.from(inserted.getElementsByTagName('slur'))) {
+      if (taken.size) s.setAttribute('number', String((Number(s.getAttribute('number')) || 1) + 6));
+    }
     target.insertBefore(inserted, oldNotes[0]);
+    added.push(inserted);
   }
+  const attach = (note: XEl | undefined, slurs: XEl[]) => {
+    if (!note || !slurs.length) return;
+    let nots = kid(note, 'notations');
+    if (!nots) { nots = doc.createElement('notations'); note.appendChild(nots); }
+    for (const s of slurs) nots.appendChild(s.cloneNode(true));
+  };
+  attach(added[0], crossing.stops);
+  attach(added.filter((n) => !kid(n, 'chord')).pop(), crossing.starts);
   for (const note of oldNotes) target.removeChild(note);
   return serializeXml(doc);
 }

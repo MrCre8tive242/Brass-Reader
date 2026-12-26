@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { detectOnsets, estimateTempo, foldTempo, bpmFromTaps, guessBars, buildSlices, encodeWav } from '@/lib/grooveAnalysis';
 import {
-  STARTERS, starterGroove, emptyPattern, serializePattern, parsePattern, resizePattern, rowFromText, quantizeBeat, stepBeat,
+  STARTERS, starterGroove, upgradeGroove, emptyPattern, serializePattern, parsePattern, resizePattern, rowFromText, quantizeBeat, stepBeat,
   grooveBarHits, buildDrumEvents, hitTimes, playbackRateFor, makeGrooveFile, parseGrooveFile, type Groove,
 } from '@/lib/groove';
 import { buildTimeline } from '@/lib/timeline';
@@ -122,6 +122,27 @@ describe('step grid', () => {
     expect(at('tumLo')).toEqual([0, 0.75, 1.5, 2, 2.75, 3.5]);
     for (const k of ['bass', 'lead', 'cowHi', 'cowLo', 'whistle']) expect(at(k)).toEqual([]);
     expect(starterGroove('starter-a')!.traditional).toBeUndefined();
+  });
+  it('the built-in Ooogway groove: the percussion staves of the score, tied notes struck once', () => {
+    const g = starterGroove('ooogway')!;
+    expect([g.name, g.traditional, g.starter, g.bpm]).toEqual(['Ooogway', true, true, 132]);
+    const at = (inst: string) => grooveBarHits(g, 0).filter((h) => h.inst === inst).map((h) => h.timeQ * 4);
+    expect(at('cowHi')).toEqual([9, 11, 14]);
+    expect(at('fingerCym')).toEqual([0, 3, 4, 6, 7, 8, 9, 11, 12, 14, 15]);
+    expect(at('woodBlock')).toEqual([0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15]);
+    expect(at('maracas')).toEqual([2, 6, 10, 14]);
+    expect(at('jkBass')).toEqual([0, 5, 8, 13]);
+    for (const k of ['bass', 'lead', 'cowLo', 'whistle', 'cymbal', 'tumHi', 'tumLo', 'tumMid']) expect(at(k)).toEqual([]);
+    // it goes round: every bar is the same
+    expect(grooveBarHits(g, 7)).toEqual(grooveBarHits(g, 0));
+  });
+  it('a pattern saved before an instrument existed still plays and can be edited', () => {
+    const p = emptyPattern(16, 1);
+    p.tracks.bass[0] = 3;
+    const { fingerCym: _a, woodBlock: _b, maracas: _c, ...old } = p.tracks; void _a; void _b; void _c;
+    const g = upgradeGroove({ id: 'x', name: 'Old', kind: 'kit', createdAt: 1, feel: 'straight', pattern: { ...p, tracks: old as typeof p.tracks } });
+    expect(g.pattern).toEqual(p);
+    expect(grooveBarHits(g, 0)).toHaveLength(1);
   });
   it('places steps straight, in 12, or swung', () => {
     expect(stepBeat(5, 16, 'straight')).toBe(1.25);

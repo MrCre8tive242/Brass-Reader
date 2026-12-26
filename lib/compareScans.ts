@@ -55,8 +55,10 @@ export function compareScans(first: string, second: string) {
       else {
         const j = left.findIndex((n,k) => JSON.stringify(n) !== JSON.stringify(right[k]));
         if (j >= 0) {
-          const change = left[j][0] !== right[j][0] ? 'pitch or rest' : left[j][1] !== right[j][1] ? 'duration' : 'tie or grouping';
-          text = `Check the ${change} at symbol ${j+1}. The two readings differ.`;
+          const change = left[j][0] !== right[j][0] ? 'pitch or rest' : left[j][1] !== right[j][1] ? 'duration' : JSON.stringify(left[j][4]) !== JSON.stringify(right[j][4]) ? 'tie' : 'grouping';
+          text = change === 'tie'
+            ? `Check the curve at symbol ${j+1}. One scan read a tie, the other did not. Two neighbouring notes on the same line or space: a tie. Anything else: a slur.`
+            : `Check the ${change} at symbol ${j+1}. The two readings differ.`;
         } else text = 'Check the key, time signature or clef.';
       }
     }
