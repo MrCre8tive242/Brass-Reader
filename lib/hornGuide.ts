@@ -1,4 +1,4 @@
-import { instrumentSvg, valveX, type Wind } from './instrumentArt';
+import { HORN_PLACES } from './hornArtData';
 import { fingeringFor } from './fingering';
 import { INSTRUMENTS, isWoodwind, type InstrumentId } from './instruments';
 import { noteName } from './range';
@@ -12,6 +12,7 @@ export type HornGuideId = typeof HORN_GUIDE_IDS[number];
 export function hasHornGuide(id: InstrumentId): id is HornGuideId {
   return (HORN_GUIDE_IDS as readonly string[]).includes(id);
 }
+type Wind = 'altoSax' | 'tenorSax' | 'clarinet';
 /** Short name for tabs, buttons and labels ("Trumpet", "Baritone"). */
 export function hornWord(id: HornGuideId) {
   if (id === 'altoSax') return 'Alto sax';
@@ -89,7 +90,8 @@ export function mainKeys(id: Wind, written: number): string | undefined {
   return ['123456','123456','12345','1234','1235','123','123','12','1','1','2',''][(written-62)%12];
 }
 
-export interface HornArt { button?: HTMLImageElement; horn: HTMLImageElement }
+/** The instrument, and the part that moves: its finger buttons pressed down, or the trombone's slide. */
+export interface HornArt { horn: HTMLImageElement; moving?: HTMLImageElement; sheet?: HTMLCanvasElement; held?: string }
 
 async function load(src: string) {
   const image = new Image();
@@ -98,17 +100,15 @@ async function load(src: string) {
   return image;
 }
 
+// Pictures of our own 3D models: see art/render.py and art/export.py.
 export async function hornArt(id: HornGuideId): Promise<HornArt> {
-  const src = id === 'trumpet' ? '/practice-horn.png' :
-    'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(instrumentSvg(id));
-  const [horn, button] = await Promise.all([load(src), isWind(id) || id === 'trombone' ? undefined : load('/practice-button.png')]);
-  return { horn, button };
+  const part = isWind(id) ? '' : id === 'trombone' ? 'slide' : 'down';
+  const [horn, moving] = await Promise.all([load(`/horns/${id}.webp`), part ? load(`/horns/${id}-${part}.webp`) : undefined]);
+  return { horn, moving };
 }
 
 function paintKeys(ctx: CanvasRenderingContext2D, id: Wind, keys: string) {
-  const xs = id === 'clarinet' ? [410,482,554,724,796,868] :
-    id === 'altoSax' ? [421,484,547,693,757,821] : [480,536,592,727,788,846];
-  const cy = id === 'clarinet' ? 289 : 390;
+  const { marks } = HORN_PLACES[id];
   ctx.font = 'bold 40px sans-serif';
   for (let i=0; i<6; i++) {
     const held = keys.includes(String(i+1));
@@ -121,11 +121,35 @@ function paintKeys(ctx: CanvasRenderingContext2D, id: Wind, keys: string) {
     ctx.fillText(String(i%3+1),x,523);
     if (held) {
       ctx.fillStyle='#55ead4'; ctx.strokeStyle='#102337';
-      ctx.beginPath(); ctx.arc(xs[i],cy,21,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(marks[i][0],marks[i][1],20,0,Math.PI*2); ctx.fill(); ctx.stroke();
     }
   }
   ctx.fillStyle='#dbe9ff';
   ctx.fillText('L',244,523); ctx.fillText('R',1067,523);
+}
+
+// Swap in the pressed button for each valve that is down. Done at the pictures' own size, on whole pixels, so no seam
+// shows when the result is scaled; redone only when the fingering changes.
+function withValves(art: HornArt, id: HornGuideId, valves: string): CanvasImageSource {
+  const { box } = HORN_PLACES[id];
+  if (!art.moving || !box) return art.horn;
+  if (art.sheet && art.held === valves) return art.sheet;
+  const sheet = art.sheet ??= document.createElement('canvas');
+  const { naturalWidth: w, naturalHeight: h } = art.horn;
+  if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; }
+  const ctx = sheet.getContext('2d');
+  if (!ctx) return art.horn;
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(art.horn,0,0);
+  const k = w/1320, column = art.moving.naturalWidth/3, high = art.moving.naturalHeight;
+  for (let i=0; i<3; i++) {
+    if (!valves.includes(String(i+1))) continue;
+    const x = Math.round(box[0]*k)+i*column, y = Math.round(box[1]*k);
+    ctx.clearRect(x,y,column,high);
+    ctx.drawImage(art.moving,i*column,0,column,high,x,y,column,high);
+  }
+  art.held = valves;
+  return sheet;
 }
 
 // Identical geometry in the interactive view and the exported practice video.
@@ -141,52 +165,40 @@ export function paintHorn(ctx: CanvasRenderingContext2D, id: HornGuideId, art: H
   ctx.translate((width-1750*scale)/2,(height-580*scale)/2);
   ctx.scale(scale,scale);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (id === 'trumpet') ctx.drawImage(art.horn,-40,15,1400,600);
-  else ctx.drawImage(art.horn,0,0,1320,580);
+  const { marks, pressed, box } = HORN_PLACES[id];
   if (isWind(id)) {
+    ctx.drawImage(art.horn,0,0,1320,580);
     paintKeys(ctx,id,cue.keys ?? '');
-  } else if (id === 'trombone') {
-    const pos = Number(cue.slide) || 0;
-    // Longer intervals between positions towards the end of the slide.
-    const dx = 340 * (2 ** (Math.max(0,pos-1)/12)-1) / (Math.SQRT2-1);
-    ctx.save();
-    ctx.translate(dx,0);
-    ctx.lineCap='round';
-    for (const [w,color] of [[31,'#9c560d'],[25,'#ffdc75'],[16,'#904710'],[9,'#f1a933'],[4,'#fff8c6']] as const) {
-      ctx.beginPath();
-      ctx.moveTo(474,375); ctx.lineTo(795,375);
-      ctx.bezierCurveTo(859,375,859,468,795,468);
-      ctx.lineTo(474,468); ctx.moveTo(516,375); ctx.lineTo(516,468);
-      ctx.lineWidth=w; ctx.strokeStyle=color; ctx.stroke();
-      ctx.translate(0,-1.6);
-    }
-    ctx.restore();
+  } else if (id === 'trombone' && art.moving && box) {
+    ctx.drawImage(art.horn,0,0,1320,580);
+    const pos = Number(cue.slide) || 1;
+    const [sx,sy,sw,sh] = box;
+    ctx.drawImage(art.moving,sx+marks[pos-1][0]-marks[0][0],sy+marks[pos-1][1]-marks[0][1],sw,sh);
     ctx.font='bold 31px sans-serif';
-    for(let i=1;i<=7;i++) {
-      const x=516+340*(2**((i-1)/12)-1)/(Math.SQRT2-1);
-      ctx.fillStyle=i===pos?'#55ead4':'#304b61';
-      ctx.beginPath(); ctx.arc(x,531,22,0,2*Math.PI);ctx.fill();
-      ctx.fillStyle=i===pos?'#102333':'#fff';
-      ctx.fillText(String(i),x,533);
-    }
-  } else if (art.button) {
-    const top = { trumpet:249, mellophone:221, baritone:246, sousaphone:219 }[id];
-    const size = { trumpet:1, mellophone:.76, baritone:.89, sousaphone:1.48 }[id];
-    for (let i=0;i<3;i++) {
-      const down = cue.valves.includes(String(i+1));
-      const cx = valveX[id][i];
-      const h = (down ? 37 : 72)*size;
-      const r = id==='sousaphone'?48:38;
-      const cy = id==='sousaphone' ? (down?85:55) : top-h-r-21;
-      ctx.drawImage(art.button,1136,320,148,h*2/size,cx-37*size,top-h,74*size,h);
-      const labelX=id==='mellophone'||id==='baritone'?valveX[id][1]+(i-1)*94:cx;
-      ctx.fillStyle = down ? '#55ead4' : '#14283c';
-      ctx.strokeStyle = down ? '#55ead4' : '#a4bcd6';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(labelX,cy,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = down ? '#081122' : 'white';
-      ctx.font = 'bold '+Math.round(r*1.34)+'px sans-serif'; ctx.fillText(String(i+1),labelX,cy+3);
-    }
+    marks.forEach(([mx],i) => {
+      const on = cue.slide === String(i+1);
+      ctx.fillStyle=on?'#55ead4':'#304b61';
+      ctx.beginPath(); ctx.arc(mx,531,22,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle=on?'#102333':'#fff';
+      ctx.fillText(String(i+1),mx,533);
+    });
+  } else if (pressed) {
+    ctx.drawImage(withValves(art,id,cue.valves),0,0,1320,580);
+    const down = [1,2,3].map(n => cue.valves.includes(String(n)));
+    const r = id==='sousaphone' ? 41 : 36;
+    // Numbers sit above their buttons, spread out where the valves are close together.
+    const spread = Math.max(r*2+10,marks[1][0]-marks[0][0]);
+    ctx.font = 'bold '+Math.round(r*1.34)+'px sans-serif';
+    ctx.lineWidth = 4;
+    down.forEach((d,i) => {
+      const lx = marks[1][0]+(i-1)*spread;
+      const ly = marks[1][1]-r-16+(d ? Math.min(18,pressed[i][1]-marks[i][1]) : 0);
+      ctx.fillStyle = d ? '#55ead4' : '#14283c';
+      ctx.strokeStyle = d ? '#55ead4' : '#a4bcd6';
+      ctx.beginPath(); ctx.arc(lx,ly,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = d ? '#081122' : 'white';
+      ctx.fillText(String(i+1),lx,ly+3);
+    });
   }
   ctx.fillStyle = '#34516c'; ctx.fillRect(1320,85,3,410);
   ctx.fillStyle = '#fffaf1'; ctx.font = 'bold 160px sans-serif';

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
 import { HORN_GUIDE_IDS, hasHornGuide, hornCue, hornLine } from '@/lib/hornGuide';
+import { HORN_PLACES } from '@/lib/hornArtData';
 import { mergeCorrections, mergeStripReadings, parseNotation } from '@/lib/omrNotation';
 import { callOmr, prepareFiles } from '@/lib/omrClient';
 import { INSTRUMENT_IDS } from '@/lib/instruments';
@@ -101,4 +103,31 @@ it('reports missing octave notes, rhythm and pitch separately', () => {
   expect(flags[0].text).toContain('simultaneous');
   expect(flags[1].text).toContain('duration');
   expect(flags[2].text).toContain('pitch');
+});
+
+it('has a picture and the right places for every instrument', () => {
+  for (const id of HORN_GUIDE_IDS) {
+    const { marks, pressed, box } = HORN_PLACES[id];
+    const wind = ['altoSax', 'tenorSax', 'clarinet'].includes(id);
+    expect(existsSync(`public/horns/${id}.webp`), id).toBe(true);
+    expect(marks.length, id).toBe(id === 'trombone' ? 7 : wind ? 6 : 3);
+    for (let i = 0; i < marks.length; i++) {
+      expect(marks[i][0], id).toBeGreaterThan(i ? marks[i - 1][0] : 0);
+      expect(marks[i][0], id).toBeLessThan(1320);
+    }
+    if (wind) { expect(box, id).toBeUndefined(); continue; }
+    expect(existsSync(`public/horns/${id}-${id === 'trombone' ? 'slide' : 'down'}.webp`), id).toBe(true);
+    if (id === 'trombone') {
+      // the slide still fits in the picture at seventh position
+      expect(box![0] + box![2] + marks[6][0] - marks[0][0]).toBeLessThanOrEqual(1320);
+      continue;
+    }
+    // each button goes down inside its own column of the second picture
+    pressed!.forEach((p, i) => {
+      expect(p[1], id).toBeGreaterThan(marks[i][1]);
+      expect(marks[i][1], id).toBeGreaterThan(box![1]);
+      expect(p[1], id).toBeLessThan(box![1] + box![3]);
+      expect(Math.floor((marks[i][0] - box![0]) / (box![2] / 3)), id).toBe(i);
+    });
+  }
 });
